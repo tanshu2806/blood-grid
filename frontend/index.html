@@ -4,24 +4,42 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BLOOD RUSH — Interactive Language Research Laboratory</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e11d48'/%3E%3Crect x='10' y='10' width='12' height='12' rx='2' transform='rotate(45 16 16)' fill='none' stroke='white' stroke-width='2.5'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0.8' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff5c77'/%3E%3Cstop offset='55%25' stop-color='%23e11d48'/%3E%3Cstop offset='100%25' stop-color='%23780b23'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='9' fill='%230b070a' stroke='%23ff3b5c' stroke-opacity='0.4' stroke-width='1.5'/%3E%3Cpath d='M18 5.2C18 5.2 9.2 14.6 9.2 20.6C9.2 25.5 13.1 29.4 18 29.4C22.9 29.4 26.8 25.5 26.8 20.6C26.8 14.6 18 5.2 18 5.2Z' fill='url(%23g)'/%3E%3Cpath d='M12.2 18.2H16.2L16.2 22.2H20.4V18.2H24.1' fill='none' stroke='%230b070a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12.2 18.2H16.2L16.2 22.2H20.4V18.2H24.1' fill='none' stroke='%23fff1f3' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true"></div>
-        <div>
-          <div class="brand-title">BLOOD <span>RUSH</span></div>
-          <div class="brand-sub">Language Research Lab</div>
-        </div>
+        <a class="logo logo-sm" href="#overview" aria-label="BLOOD RUSH Home">
+          <svg class="logo-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <defs>
+              <linearGradient id="brDropNav" x1="0.15" y1="0" x2="0.85" y2="1">
+                <stop offset="0%" stop-color="#ff6680" />
+                <stop offset="52%" stop-color="#e11d48" />
+                <stop offset="100%" stop-color="#6b0a1f" />
+              </linearGradient>
+            </defs>
+            <rect x="1" y="1" width="38" height="38" rx="10" fill="#10090d" stroke="rgba(255,59,92,0.42)" stroke-width="1.3" />
+            <path d="M20 5.8C20 5.8 9.8 16.4 9.8 23.1C9.8 28.7 14.4 33.2 20 33.2C25.6 33.2 30.2 28.7 30.2 23.1C30.2 16.4 20 5.8 20 5.8Z" fill="url(#brDropNav)" />
+            <path d="M13.6 22.8C13.6 18.8 16.1 14.8 18.1 12.1" fill="none" stroke="rgba(255,220,226,0.45)" stroke-width="1.4" stroke-linecap="round" />
+            <path d="M12.8 20.6H17.6V25.4H22.6V20.6H27.2" fill="none" stroke="#10090d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12.8 20.6H17.6V25.4H22.6V20.6H27.2" fill="none" stroke="#fff3f5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="12.8" cy="20.6" r="1.4" fill="#fff" />
+            <circle cx="27.2" cy="20.6" r="1.4" fill="#ff99ab" />
+          </svg>
+          <span class="logo-word">
+            <span class="logo-text">BLOOD<span class="rush">RUSH</span></span>
+            <span class="logo-drip-bar" aria-hidden="true"></span>
+          </span>
+        </a>
+        <div class="brand-sub">Language Research Lab</div>
       </div>
 
       <nav class="nav" aria-label="Primary navigation">
         <button class="nav-btn active" data-section="overview">Overview</button>
         <button class="nav-btn" data-section="live-race">Live Visual Race</button>
-        <a class="nav-btn" href="arena.html" style="text-decoration:none;display:block;color:#fda4af">▸ Cinema Race</a>
+        <a class="nav-btn nav-link-arena" href="arena.html"><span>▸ Cinema Race</span><span class="nav-chip">ARENA</span></a>
         <button class="nav-btn" data-section="race">Race Mode</button>
         <button class="nav-btn" data-section="blink">Blink Mode</button>
         <button class="nav-btn" data-section="mazelab">Maze Lab</button>
@@ -166,7 +184,9 @@
             </label>
             <label>Maze Preset
               <select id="vrPreset">
-                <option value="seed42" selected>Canonical seed 42 (50×50)</option>
+                <option value="seed42" selected>Canonical seed 42 (50×50, 28%)</option>
+                <option value="dense35">Dense 35% (50×50, seed 280, len 154)</option>
+                <option value="twisted38">Twisted 38% (50×50, seed 173, len 158)</option>
                 <option value="batch">100-maze batch (index 0..99)</option>
                 <option value="custom">Custom SplitMix64-v1</option>
               </select>
@@ -364,7 +384,9 @@
             <div class="form-grid">
               <label>Preset
                 <select id="labPreset">
-                  <option value="seed42">Canonical maze_50_seed42.json</option>
+                  <option value="seed42">Canonical maze_50_seed42.json (28%)</option>
+                  <option value="dense35">Dense 35% (seed 280, len 154)</option>
+                  <option value="twisted38">Twisted 38% (seed 173, len 158)</option>
                   <option value="batch">Batch maze (index 0..99)</option>
                   <option value="custom">Custom SplitMix64-v1</option>
                 </select>

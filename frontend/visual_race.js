@@ -5,10 +5,10 @@
   if (!R) return;
 
   const ENGINE_META = {
-    blood: { label: "Blood 0.0.30", color: "#e11d48", fill: "rgba(225, 29, 72, 0.36)", frontier: "rgba(251, 113, 133, 0.9)" },
+    blood: { label: "Blood 0.0.30", color: "#ff3b5c", fill: "rgba(255, 59, 92, 0.36)", frontier: "rgba(251, 113, 133, 0.92)" },
     python: { label: "Python 3.13.9", color: "#facc15", fill: "rgba(250, 204, 21, 0.30)", frontier: "rgba(254, 240, 138, 0.92)" },
-    cpp: { label: "C++ Clang++ 23.1.7", color: "#38bdf8", fill: "rgba(56, 189, 248, 0.34)", frontier: "rgba(125, 211, 252, 0.92)" },
-    rust: { label: "Rust 1.101.0", color: "#f97316", fill: "rgba(249, 115, 22, 0.34)", frontier: "rgba(253, 186, 116, 0.92)" },
+    cpp: { label: "C++ Clang++ 23.1.7", color: "#38a5ff", fill: "rgba(56, 165, 255, 0.34)", frontier: "rgba(125, 211, 252, 0.92)" },
+    rust: { label: "Rust 1.101.0", color: "#ff8c38", fill: "rgba(255, 140, 56, 0.34)", frontier: "rgba(253, 186, 116, 0.92)" },
   };
   const OVERLAP_COLOR = "rgba(168, 85, 247, 0.56)";
   const PATH_COLOR = "#ffffff";
@@ -83,6 +83,14 @@
         const res = await fetch("/api/maze/load?name=seed42", { cache: "no-store" });
         maze = await res.json();
         if (!res.ok) throw new Error(maze.error || "Failed to load seed42");
+      } else if (preset === "dense35") {
+        const res = await fetch("/api/maze/generate?width=50&height=50&seed=280&density_bps=3500", { cache: "no-store" });
+        maze = await res.json();
+        if (!res.ok) throw new Error(maze.error || "Failed to generate dense 35% maze");
+      } else if (preset === "twisted38") {
+        const res = await fetch("/api/maze/generate?width=50&height=50&seed=173&density_bps=3800", { cache: "no-store" });
+        maze = await res.json();
+        if (!res.ok) throw new Error(maze.error || "Failed to generate twisted 38% maze");
       } else if (preset === "batch") {
         const idx = Number(el("vrBatchIdx").value || 0);
         const res = await fetch(`/api/maze/load?name=batch&index=${idx}`, { cache: "no-store" });
@@ -225,7 +233,7 @@
     const [gx, gy] = currentMaze.goal;
     ctx.fillStyle = "#22c55e";
     ctx.fillRect(sx * cw, sy * ch, cw, ch);
-    ctx.fillStyle = "#e11d48";
+    ctx.fillStyle = "#ff3b5c";
     ctx.fillRect(gx * cw, gy * ch, cw, ch);
   }
 

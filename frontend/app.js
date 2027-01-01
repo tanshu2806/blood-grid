@@ -2,10 +2,10 @@
   "use strict";
 
   const COLORS = {
-    blood: "#e11d48",
-    rust: "#f97316",
-    rust_checked: "#fb923c",
-    cpp: "#38bdf8",
+    blood: "#ff3b5c",
+    rust: "#ff8c38",
+    rust_checked: "#ffb070",
+    cpp: "#38a5ff",
     python: "#facc15",
   };
 
@@ -426,7 +426,7 @@
     const [gx, gy] = labMaze.goal;
     ctx.fillStyle = "#22c55e";
     ctx.fillRect(sx * cellW, sy * cellH, cellW, cellH);
-    ctx.fillStyle = "#e11d48";
+    ctx.fillStyle = "#ff3b5c";
     ctx.fillRect(gx * cellW, gy * cellH, cellW, cellH);
   }
 
@@ -441,6 +441,10 @@
     const preset = document.getElementById("labPreset").value;
     if (preset === "seed42") {
       labMaze = await apiGet("/api/maze/load?name=seed42");
+    } else if (preset === "dense35") {
+      labMaze = await apiGet("/api/maze/generate?width=50&height=50&seed=280&density_bps=3500");
+    } else if (preset === "twisted38") {
+      labMaze = await apiGet("/api/maze/generate?width=50&height=50&seed=173&density_bps=3800");
     } else if (preset === "batch") {
       const idx = Number(document.getElementById("labBatchIdx").value);
       labMaze = await apiGet(`/api/maze/load?name=batch&index=${idx}`);

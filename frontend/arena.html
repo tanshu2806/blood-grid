@@ -4,42 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BLOOD RUSH — Cinema Race Arena</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e11d48'/%3E%3Crect x='10' y='10' width='12' height='12' rx='2' transform='rotate(45 16 16)' fill='none' stroke='white' stroke-width='2.5'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0.8' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff5c77'/%3E%3Cstop offset='55%25' stop-color='%23e11d48'/%3E%3Cstop offset='100%25' stop-color='%23780b23'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='36' height='36' rx='9' fill='%230b070a' stroke='%23ff3b5c' stroke-opacity='0.4' stroke-width='1.5'/%3E%3Cpath d='M18 5.2C18 5.2 9.2 14.6 9.2 20.6C9.2 25.5 13.1 29.4 18 29.4C22.9 29.4 26.8 25.5 26.8 20.6C26.8 14.6 18 5.2 18 5.2Z' fill='url(%23g)'/%3E%3Cpath d='M12.2 18.2H16.2L16.2 22.2H20.4V18.2H24.1' fill='none' stroke='%230b070a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12.2 18.2H16.2L16.2 22.2H20.4V18.2H24.1' fill='none' stroke='%23fff1f3' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
   <style>
-    :root {
-      --bg: #07080b;
-      --card: #0e1015;
-      --card-2: #141720;
-      --border: #202430;
-      --text: #f3f5f8;
-      --muted: #7c8496;
-      --blood: #ff3b5c;
-      --blood-glow: rgba(255, 59, 92, 0.55);
-      --python: #38a5ff;
-      --python-glow: rgba(56, 165, 255, 0.55);
-      --rust: #ff8c38;
-      --rust-glow: rgba(255, 140, 56, 0.55);
-      --cpp: #56ccf2;
-      --cpp-glow: rgba(86, 204, 242, 0.55);
-      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background:
-        radial-gradient(600px 300px at 22% 18%, rgba(255, 59, 92, 0.06), transparent 65%),
-        radial-gradient(600px 300px at 78% 18%, rgba(56, 165, 255, 0.06), transparent 65%),
-        var(--bg);
-      color: var(--text);
-      font-family: var(--sans);
+    body.arena-body {
       display: flex;
       flex-direction: column;
       align-items: center;
       padding: 22px 24px 26px;
+      line-height: 1.35;
     }
 
     .wrap {
@@ -57,33 +30,35 @@
       align-items: center;
       gap: 14px;
       flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 59, 92, 0.18);
+      position: relative;
+    }
+    .topbar::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      width: 210px;
+      max-width: 60%;
+      height: 2px;
+      background: linear-gradient(90deg, #ff3b5c, rgba(255, 59, 92, 0));
+      box-shadow: 0 0 10px rgba(255, 59, 92, 0.45);
+      pointer-events: none;
     }
 
-    .logo {
+    .arena-brand {
       display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 900;
-      font-size: 1.55rem;
-      letter-spacing: 0.03em;
-      font-style: italic;
-      text-decoration: none;
-      color: #fff;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
     }
-
-    .logo-slashes {
-      display: inline-flex;
-      gap: 3px;
+    .arena-brand-tag {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
     }
-    .logo-slashes i {
-      display: block;
-      width: 4px;
-      height: 19px;
-      background: var(--blood);
-      transform: skewX(-18deg);
-      border-radius: 1px;
-    }
-    .logo span.rush { color: var(--blood); }
 
     .top-links {
       display: flex;
@@ -124,7 +99,7 @@
 
     .seg {
       display: inline-flex;
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 3px;
@@ -146,9 +121,9 @@
       transition: background 0.14s, color 0.14s;
     }
     .seg button.active {
-      background: #1f2431;
+      background: var(--surface-2);
       color: #fff;
-      box-shadow: inset 0 0 0 1px #31384a;
+      box-shadow: inset 0 0 0 1px var(--border-strong);
     }
 
     .scope-label {
@@ -166,7 +141,7 @@
     }
 
     select.pill-select {
-      background: var(--card);
+      background: var(--surface);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 9px;
@@ -181,7 +156,7 @@
       height: 34px;
       border-radius: 9px;
       border: 1px solid var(--border);
-      background: var(--card);
+      background: var(--surface);
       color: #cbd5e1;
       cursor: pointer;
       display: inline-flex;
@@ -189,7 +164,7 @@
       justify-content: center;
       font-size: 1rem;
     }
-    .icon-btn:hover { background: var(--card-2); color: #fff; }
+    .icon-btn:hover { background: var(--surface-2); color: #fff; }
 
     .cta-btn {
       background: #f5f7fa;
@@ -223,6 +198,11 @@
       .arena { grid-template-columns: minmax(0, 1fr); }
       .vs-badge { display: none; }
     }
+    @media (max-width: 640px) {
+      body.arena-body { padding: 14px 12px 22px; }
+      .fighter-card { padding: 13px 13px 15px; }
+      .controls { gap: 10px; }
+    }
 
     .vs-badge {
       position: absolute;
@@ -232,8 +212,8 @@
       width: 40px;
       height: 40px;
       border-radius: 50%;
-      background: #141720;
-      border: 1px solid #2b3244;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
       color: #d7deeb;
       font-size: 0.72rem;
       font-weight: 800;
@@ -242,12 +222,12 @@
       align-items: center;
       justify-content: center;
       z-index: 5;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 0 0 1px rgba(255, 59, 92, 0.28), 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 22px rgba(255, 59, 92, 0.14);
       pointer-events: none;
     }
 
     .fighter-card {
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 16px 18px 18px;
@@ -295,7 +275,7 @@
       cursor: pointer;
       padding: 0 4px 0 0;
     }
-    .fighter-select option { background: #141720; color: #fff; }
+    .fighter-select option { background: var(--surface-2); color: #fff; }
 
     .fighter-ver {
       color: var(--muted);
@@ -326,8 +306,10 @@
     .maze-frame canvas {
       display: block;
       width: 100%;
+      max-width: none;
       height: auto;
       aspect-ratio: 1 / 1;
+      image-rendering: auto;
     }
 
     .fighter-foot {
@@ -410,8 +392,8 @@
     .modal {
       max-width: 560px;
       width: 100%;
-      background: #10131c;
-      border: 1px solid #283044;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
       border-radius: 14px;
       padding: 22px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
@@ -419,16 +401,37 @@
     .modal h2 { margin: 0 0 10px; font-size: 1.15rem; }
     .modal p, .modal li { font-size: 0.86rem; color: #cbd5e1; line-height: 1.5; }
     .modal ul { padding-left: 18px; margin: 8px 0 16px; }
-    .modal code { background: #1a2030; padding: 1px 5px; border-radius: 4px; font-family: var(--mono); font-size: 0.82em; }
+    .modal code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-family: var(--mono); font-size: 0.82em; }
   </style>
 </head>
-<body>
+<body class="arena-body">
   <div class="wrap">
     <header class="topbar">
-      <a class="logo" href="index.html">
-        <span class="logo-slashes"><i></i><i></i><i></i></span>
-        <span>BLOOD</span><span class="rush">RUSH</span>
-      </a>
+      <div class="arena-brand">
+        <a class="logo" href="index.html" aria-label="BLOOD RUSH Home">
+          <svg class="logo-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <defs>
+              <linearGradient id="brDropArena" x1="0.15" y1="0" x2="0.85" y2="1">
+                <stop offset="0%" stop-color="#ff6680" />
+                <stop offset="52%" stop-color="#e11d48" />
+                <stop offset="100%" stop-color="#6b0a1f" />
+              </linearGradient>
+            </defs>
+            <rect x="1" y="1" width="38" height="38" rx="10" fill="#10090d" stroke="rgba(255,59,92,0.42)" stroke-width="1.3" />
+            <path d="M20 5.8C20 5.8 9.8 16.4 9.8 23.1C9.8 28.7 14.4 33.2 20 33.2C25.6 33.2 30.2 28.7 30.2 23.1C30.2 16.4 20 5.8 20 5.8Z" fill="url(#brDropArena)" />
+            <path d="M13.6 22.8C13.6 18.8 16.1 14.8 18.1 12.1" fill="none" stroke="rgba(255,220,226,0.45)" stroke-width="1.4" stroke-linecap="round" />
+            <path d="M12.8 20.6H17.6V25.4H22.6V20.6H27.2" fill="none" stroke="#10090d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12.8 20.6H17.6V25.4H22.6V20.6H27.2" fill="none" stroke="#fff3f5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="12.8" cy="20.6" r="1.4" fill="#fff" />
+            <circle cx="27.2" cy="20.6" r="1.4" fill="#ff99ab" />
+          </svg>
+          <span class="logo-word">
+            <span class="logo-text">BLOOD<span class="rush">RUSH</span></span>
+            <span class="logo-drip-bar" aria-hidden="true"></span>
+          </span>
+        </a>
+        <span class="arena-brand-tag">Cinema Race Arena</span>
+      </div>
       <div class="top-links">
         <a class="ghost-btn" href="index.html#live-race">← Full Lab</a>
         <button class="ghost-btn" id="howBtn">ⓘ How it works</button>
@@ -440,6 +443,14 @@
         <div class="seg" role="tablist">
           <button id="modeRaceBtn" class="active" data-mode="race">⚑ Race</button>
           <button id="modeBlinkBtn" data-mode="blink">⚡ Blink</button>
+        </div>
+        <div class="playback-wrap">
+          <span>Maze</span>
+          <select id="densitySelect" class="pill-select" aria-label="Maze density">
+            <option value="28">28% Canonical</option>
+            <option value="35">35% Dense</option>
+            <option value="38" selected>38% Twisted</option>
+          </select>
         </div>
         <span class="scope-label" id="scopeLabel">100 mazes</span>
         <label class="playback-wrap" title="Use real live execution or Stage 5 measured baseline">
@@ -515,7 +526,7 @@
 
     <footer class="footer-bar">
       <div id="captionLeft">Route preview · Click Start race to replay measured solver timings</div>
-      <div id="captionRight">BFS · 50 × 50 · batch_50x50_100</div>
+      <div id="captionRight">BFS · 50 × 50 · 38% twisted preview · Stage 5 timings</div>
     </footer>
   </div>
 
@@ -527,7 +538,8 @@
       </p>
       <ul>
         <li><strong>Race mode:</strong> Fixed 100-maze batch. Both sides advance at their real measured throughput ratio — native engines finish while Python is still early.</li>
-        <li><strong>Blink mode:</strong> Fixed 200 ms sprint. Shows how many mazes each language completes inside 200 ms.</li>
+        <li><strong>Blink mode:</strong> Fixed 200 ms sprint. Slower engines trace one maze at a time while high-throughput engines burst into a <code>3×3</code> rotating mosaic of 9 distinct real sample mazes with live <code>mazes/s</code> rate badges (since a 60 Hz display physically cannot render ~9,684 full frames inside 200 ms).</li>
+        <li><strong>Maze density selector:</strong> Switches the displayed visual routes between <code>28% Canonical</code>, <code>35% Dense</code> (paths up to 154), and <code>38% Twisted</code> (paths up to 166) generated via real SplitMix64-v1 seeds. Measured timings always reflect <code>batch_50x50_100</code> (28%) unless you run your own comparison in Maze Lab.</li>
         <li><strong>Measure live:</strong> When checked, clicking <em>Start race</em> runs the real backend binaries via <code>/api/run/start</code> first (<code>• Measuring</code>), then replays the newly measured numbers! Unchecked uses the verified Stage 5 ABBA baseline (<code>stage5_20270101T084506Z.json</code>) instantaneously.</li>
         <li><strong>Honesty note:</strong> The glowing path animation is a slow-motion replay of real solved routes — never fabricated live per-maze latency.</li>
       </ul>

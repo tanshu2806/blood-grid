@@ -4,15 +4,22 @@
   const R = window.BloodRushReplay;
 
   const META = {
-    blood:  { label: "Blood",  ver: "v0.0.30", color: "#ff3b5c", glow: "rgba(255,59,92,0.72)",  dim: "rgba(255,59,92,0.16)" },
-    python: { label: "Python", ver: "v3.13.9", color: "#38a5ff", glow: "rgba(56,165,255,0.72)", dim: "rgba(56,165,255,0.16)" },
-    rust:   { label: "Rust",   ver: "v1.101.0", color: "#ff8c38", glow: "rgba(255,140,56,0.72)", dim: "rgba(255,140,56,0.16)" },
-    cpp:    { label: "C++",    ver: "clang 23.1", color: "#56ccf2", glow: "rgba(86,204,242,0.72)", dim: "rgba(86,204,242,0.16)" },
+    blood:  { label: "Blood",  ver: "v0.0.30",    color: "#ff3b5c", glow: "rgba(255,59,92,0.72)",  dim: "rgba(255,59,92,0.16)" },
+    python: { label: "Python", ver: "v3.13.9",    color: "#facc15", glow: "rgba(250,204,21,0.68)", dim: "rgba(250,204,21,0.15)" },
+    rust:   { label: "Rust",   ver: "v1.101.0",   color: "#ff8c38", glow: "rgba(255,140,56,0.72)", dim: "rgba(255,140,56,0.16)" },
+    cpp:    { label: "C++",    ver: "clang 23.1", color: "#38a5ff", glow: "rgba(56,165,255,0.72)", dim: "rgba(56,165,255,0.16)" },
+  };
+
+  const DENSITY_PRESETS = {
+    "28": { label: "batch_50x50_100 (28%)", bps: 2800, seeds: null },
+    "35": { label: "35% dense preview (len 132–154)", bps: 3500, seeds: [280, 49, 9, 11, 186, 18, 184, 429, 634] },
+    "38": { label: "38% twisted preview (len 116–166)", bps: 3800, seeds: [9, 173, 182, 242, 257, 156, 285, 255, 81] },
   };
 
   let mode = "race"; // "race" | "blink"
   let stage5Data = null;
   let sampleRoutes = []; // [{ maze, path }]
+  let thumbCache = new Map(); // `${routeIdx}:${engineKey}` -> HTMLCanvasElement
   let activeState = null;
   let rafId = null;
   let running = false;
@@ -30,35 +37,129 @@
     el(`ver${side}`).textContent = m.ver;
   }
 
-  async function loadInitialData() {
-    const [resStage5, resSeed42] = await Promise.all([
-      fetch("/api/results/stage5_20270101T084506Z.json", { cache: "no-store" }),
-      fetch("/api/maze/load?name=seed42", { cache: "no-store" }),
-    ]);
-    stage5Data = await resStage5.json();
-    const seed42 = await resSeed42.json();
-    const seed42Rep = R.runBfsReplay(seed42);
-    sampleRoutes = [{ maze: seed42, path: seed42Rep.path }];
+  async function loadRoutesForDensity(densityKey) {
+    const preset = DENSITY_PRESETS[densityKey] || DENSITY_PRESETS["38"];
+    let mazes = [];
+    if (preset.seeds) {
+      mazes = await Promise.all(
+        preset.seeds.map((seed) =>
+          fetch(`/api/maze/generate?width=50&height=50&seed=${seed}&density_bps=${preset.bps}`, { cache: "no-store" })
+            .then((r) => r.json())
+            .catch(() => null)
+        )
+      );
+    } else {
+      const seed42 = await fetch("/api/maze/load?name=seed42", { cache: "no-store" }).then((r) => r.json());
+      const extraIndices = [0, 1, 2, 4, 5, 7, 8, 10, 12, 13, 14, 15];
+      const extras = await Promise.all(
+        extraIndices.map((idx) =>
+          fetch(`/api/maze/load?name=batch&index=${idx}`, { cache: "no-store" })
+            .then((r) => r.json())
+            .catch(() => null)
+        )
+      );
+      mazes = [seed42, ...extras];
+    }
 
-    // Load a few more real solvable mazes from batch so Blink visibly flips real mazes!
-    const extraIndices = [0, 1, 2, 4, 5, 7, 8];
-    const extras = await Promise.all(
-      extraIndices.map((idx) =>
-        fetch(`/api/maze/load?name=batch&index=${idx}`, { cache: "no-store" })
-          .then((r) => r.json())
-          .catch(() => null)
-      )
-    );
-    extras.forEach((m) => {
-      if (!m) return;
+    const routes = [];
+    mazes.forEach((m) => {
+      if (!m || !m.grid) return;
       const rep = R.runBfsReplay(m);
       if (rep.found && rep.path.length > 10) {
-        sampleRoutes.push({ maze: m, path: rep.path });
+        routes.push({ maze: m, path: rep.path });
       }
     });
-
+    if (routes.length) {
+      sampleRoutes = routes.slice(0, 9);
+      thumbCache.clear();
+    }
+    el("captionRight").textContent = `BFS · 50 × 50 · ${preset.label}`;
     drawPreview("A");
     drawPreview("B");
+  }
+
+  function getRouteThumb(routeIdx, key) {
+    const ck = `${routeIdx}:${key}`;
+    if (thumbCache.has(ck)) return thumbCache.get(ck);
+    const meta = META[key] || META.blood;
+    const off = document.createElement("canvas");
+    off.width = 164;
+    off.height = 164;
+    drawMazeRoute(off, sampleRoutes[routeIdx], 1, meta.color, meta.glow, meta.dim);
+    thumbCache.set(ck, off);
+    return off;
+  }
+
+  function drawHudPill(ctx, W, H, text, color, bottom = false) {
+    ctx.save();
+    ctx.font = "700 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    const padX = 10;
+    const tw = ctx.measureText(text).width;
+    const bw = tw + padX * 2;
+    const bh = 24;
+    const bx = bottom ? (W - bw) / 2 : W - bw - 10;
+    const by = bottom ? H - bh - 10 : 10;
+
+    ctx.fillStyle = "rgba(6, 8, 12, 0.84)";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f3f5f8";
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
+    ctx.restore();
+  }
+
+  function drawBlinkMosaic(canvas, key, solved, ratePerSec, done) {
+    const ctx = canvas.getContext("2d");
+    const meta = META[key] || META.blood;
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.fillStyle = "#06080c";
+    ctx.fillRect(0, 0, W, H);
+
+    const n = sampleRoutes.length;
+    if (!n) return;
+    const cols = 3;
+    const gap = 6;
+    const tile = Math.floor((W - gap * (cols + 1)) / cols);
+    const activeSlot = done ? -1 : Math.floor(solved / 37) % (cols * cols);
+
+    for (let i = 0; i < cols * cols; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = gap + col * (tile + gap);
+      const y = gap + row * (tile + gap);
+      // Rapidly rotate through distinct real routes proportional to actual solved count
+      const routeIdx = done ? i % n : (i + Math.floor(solved / 19) + (i === activeSlot ? Math.floor(solved / 7) : 0)) % n;
+      const thumb = getRouteThumb(routeIdx, key);
+
+      ctx.save();
+      ctx.globalAlpha = done ? 0.96 : i === activeSlot ? 1 : 0.72;
+      ctx.drawImage(thumb, x, y, tile, tile);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = i === activeSlot ? "#ffffff" : done ? meta.color : "rgba(255,255,255,0.12)";
+      ctx.lineWidth = i === activeSlot ? 2 : 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, tile - 1, tile - 1);
+      ctx.restore();
+    }
+
+    const label = done
+      ? `${solved.toLocaleString()} solved · ${Math.round(ratePerSec).toLocaleString()} /s`
+      : `Burst 3×3 · ${Math.round(ratePerSec).toLocaleString()} /s`;
+    drawHudPill(ctx, W, H, label, meta.color, true);
+  }
+
+  async function loadInitialData() {
+    const resStage5 = await fetch("/api/results/stage5_20270101T084506Z.json", { cache: "no-store" });
+    stage5Data = await resStage5.json();
+    const dKey = el("densitySelect") ? el("densitySelect").value : "38";
+    await loadRoutesForDensity(dKey);
   }
 
   function drawMazeRoute(canvas, route, progress, color, glow, dim) {
@@ -69,16 +170,16 @@
     const cw = W / maze.width;
     const ch = H / maze.height;
 
-    ctx.fillStyle = "#080a0e";
+    ctx.fillStyle = "#06080c";
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle dark wall grid matching cinematic dark-lab aesthetic
-    ctx.fillStyle = "#171c26";
+    // Crisp dark walls so dense 35%–38% labyrinths read clearly
+    ctx.fillStyle = "#202736";
     for (let y = 0; y < maze.height; y++) {
       const row = maze.grid[y];
       for (let x = 0; x < maze.width; x++) {
         if (row[x] === "#") {
-          ctx.fillRect(x * cw, y * ch, Math.max(1, cw - 1), Math.max(1, ch - 1));
+          ctx.fillRect(x * cw, y * ch, Math.max(1, cw - 0.9), Math.max(1, ch - 0.9));
         }
       }
     }
@@ -250,12 +351,31 @@
         drawMazeRoute(el(`canvas${side}`), sampleRoutes[routeIdx], routeProg, meta.color, meta.glow, meta.dim);
       } else {
         const solved = done ? f.metrics.blinkMazes : Math.floor(frac * f.metrics.blinkMazes);
+        const ratePerSec = f.metrics.blinkMs > 0 ? (f.metrics.blinkMazes / (f.metrics.blinkMs / 1000)) : 0;
         el(`count${side}`).textContent = solved.toLocaleString();
         const relMax = Math.max(activeState.A.metrics.blinkMazes, activeState.B.metrics.blinkMazes, 1);
         el(`prog${side}`).style.width = `${((solved / relMax) * 100).toFixed(1)}%`;
-        const routeIdx = done ? 0 : Math.floor(frac * sampleRoutes.length * 2) % sampleRoutes.length;
-        const routeProg = done ? 1 : (frac * (f.metrics.blinkMazes / 180 + 1)) % 1;
-        drawMazeRoute(el(`canvas${side}`), sampleRoutes[routeIdx], routeProg, meta.color, meta.glow, meta.dim);
+
+        const canvas = el(`canvas${side}`);
+        if (solved >= 350) {
+          // Fast engines visually burst into a 3×3 rotating mosaic of real solved mazes
+          drawBlinkMosaic(canvas, f.key, solved, ratePerSec, done);
+        } else {
+          // Slower engines (e.g. Python ~298) visibly solve one maze at a time
+          const routeIdx = done ? 0 : Math.floor(solved / 3) % sampleRoutes.length;
+          const routeProg = done ? 1 : (solved / 3) % 1;
+          drawMazeRoute(canvas, sampleRoutes[routeIdx], routeProg, meta.color, meta.glow, meta.dim);
+          drawHudPill(
+            canvas.getContext("2d"),
+            canvas.width,
+            canvas.height,
+            done
+              ? `${solved.toLocaleString()} solved · ${Math.round(ratePerSec).toLocaleString()} /s`
+              : `1× maze #${solved} · ${Math.round(ratePerSec).toLocaleString()} /s`,
+            meta.color,
+            true
+          );
+        }
       }
 
       if (done) {
@@ -362,6 +482,10 @@
   });
   el("engA").addEventListener("change", () => { applyTheme("A", el("engA").value); resetUI(); });
   el("engB").addEventListener("change", () => { applyTheme("B", el("engB").value); resetUI(); });
+  el("densitySelect").addEventListener("change", async () => {
+    resetUI();
+    await loadRoutesForDensity(el("densitySelect").value);
+  });
   el("resetBtn").addEventListener("click", resetUI);
   el("startBtn").addEventListener("click", startOrToggle);
   el("howBtn").addEventListener("click", () => { el("howModal").hidden = false; });
