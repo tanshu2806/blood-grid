@@ -130,6 +130,8 @@ class RunCoordinator:
 
     def stop(self) -> dict[str, Any]:
         with self._lock:
+            if self._state["status"] != "running":
+                return {"stopping": False, "status": self._state["status"]}
             self._stop_requested = True
             proc = self._active_proc
             if proc is not None and proc.poll() is None:
@@ -300,6 +302,11 @@ def build_overview() -> dict[str, Any]:
         "languages": languages,
         "historical_source": PRIMARY_STAGE5_JSON,
         "historical": stage5,
+        "hardware": {
+            "cpu": "AMD Ryzen 7 7435HS (8 cores / 16 logical)",
+            "os": stage5["environment"]["os"] if stage5 else "Windows 11",
+            "architecture": stage5["environment"]["architecture"] if stage5 else "AMD64",
+        },
         "workloads": {
             "batch": manifest,
             "standalone_seed42_sha256": seed42_hash,

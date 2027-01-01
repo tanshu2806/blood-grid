@@ -39,6 +39,18 @@ python -m app.server 8765
 
 See [`docs/APP_ARCHITECTURE.md`](docs/APP_ARCHITECTURE.md) for REST API endpoints, security guarantees, and troubleshooting.
 
+## Screenshots & Release Visuals
+
+| Overview (`1440×900`) | Maze Lab (`1440×900`) |
+|---|---|
+| ![Overview](release/screenshots/overview_1440x900.png) | ![Maze Lab](release/screenshots/mazelab_1440x900.png) |
+
+| Benchmark Results (`1440×900`) | Blood Discovery Notebook (`1440×900`) |
+|---|---|
+| ![Benchmark Results](release/screenshots/results_1440x900.png) | ![Blood Discovery](release/screenshots/discovery_1440x900.png) |
+
+![Stage 5 Benchmark Comparison](release/charts/stage5_benchmark_comparison.png)
+
 ## Standout Blood 0.0.30 Discoveries
 
 - **No `let mut`:** Locals are mutable until borrowed; the compiler rejects `let mut` with a clear `old_syntax` migration hint.

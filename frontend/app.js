@@ -26,6 +26,12 @@
       .replace(/"/g, "&quot;");
   }
 
+  function inlineFmt(str) {
+    return esc(str)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  }
+
   async function apiGet(url) {
     const res = await fetch(url, { cache: "no-store" });
     const data = await res.json();
@@ -44,10 +50,15 @@
     return data;
   }
 
-  // Navigation
+  // Navigation (supports URL hash deep links: #overview, #race, #blink, #mazelab, #results, #discovery)
+  const VALID_SECTIONS = new Set(["overview", "race", "blink", "mazelab", "results", "discovery"]);
   function showSection(id) {
-    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.section === id));
-    document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === `section-${id}`));
+    const target = VALID_SECTIONS.has(id) ? id : "overview";
+    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.section === target));
+    document.querySelectorAll(".section").forEach((s) => s.classList.toggle("active", s.id === `section-${target}`));
+    if (window.location.hash !== `#${target}`) {
+      history.replaceState(null, "", `#${target}`);
+    }
   }
 
   document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -56,6 +67,10 @@
   document.querySelectorAll(".quick-card").forEach((btn) => {
     btn.addEventListener("click", () => showSection(btn.dataset.jump));
   });
+  const initialHash = window.location.hash.replace(/^#/, "");
+  if (VALID_SECTIONS.has(initialHash)) {
+    showSection(initialHash);
+  }
 
   // Result tabs
   document.querySelectorAll("[data-rtab]").forEach((btn) => {
@@ -76,10 +91,10 @@
       return;
     }
     const maxVal = Math.max(...items.map((i) => (showRange && i.max != null ? i.max : i.value)), 1e-6);
-    const width = 760;
+    const width = 880;
     const rowH = 38;
     const padL = 148;
-    const padR = 135;
+    const padR = 235;
     const padT = 10;
     const chartW = width - padL - padR;
     const height = padT + items.length * rowH + 22;
@@ -157,9 +172,11 @@
         .map(([k, v]) => `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`)
         .join("");
 
+      const hw = data.hardware || h.environment;
       document.getElementById("overviewEnv").innerHTML = [
-        ["OS", h.environment.os],
-        ["Architecture", h.environment.architecture],
+        ["CPU", hw.cpu || h.environment.processor],
+        ["OS", hw.os || h.environment.os],
+        ["Architecture", hw.architecture || h.environment.architecture],
         ["Batch Workload", `${h.workload.batch_name} (${h.workload.count} mazes: ${h.workload.solvable_count} solvable / ${h.workload.unsolvable_count} unsolvable)`],
         ["Batch JSON SHA-256", `${h.workload.batch_json_sha256.slice(0, 22)}…`],
         ["Cross-Language Parity", data.validation.batch_protocol_parity],
@@ -509,10 +526,81 @@
     if (sel.value) await inspectResultFile(sel.value);
   }
 
+  document.getElementById("blinkBudgetMs").addEventListener("input", (e) => {
+    const val = Number(e.target.value);
+    const badge = document.getElementById("blinkSavedBadge");
+    if (val !== 200) {
+      badge.textContent = `Custom budget: ${val} ms (official Stage 5 is 200 ms)`;
+      badge.className = "badge warn";
+    } else {
+      badge.textContent = "Matches official Stage 5 200 ms budget";
+      badge.className = "badge muted";
+    }
+  });
+
   async function inspectResultFile(name) {
     const data = await apiGet(`/api/results/${encodeURIComponent(name)}`);
     document.getElementById("rawMeta").textContent = name;
+
+    // Reset all panels cleanly so stale charts never remain from a previous file
+    const clearMsg = (msg) => `<div class="muted small">${esc(msg)}</div>`;
+    document.getElementById("resultsRaceChart").innerHTML = clearMsg("Not available for this file format.");
+    document.querySelector("#resultsRaceTable tbody").innerHTML = "";
+    document.getElementById("resultsBlinkChart").innerHTML = clearMsg("Not available for this file format.");
+    document.querySelector("#resultsBlinkTable tbody").innerHTML = "";
+    document.getElementById("resultsE2eChart").innerHTML = clearMsg("Not available for this file format.");
+    document.querySelector("#resultsE2eTable tbody").innerHTML = "";
+
+    // Render CSV rows nicely as a preview table if CSV
+    if (Array.isArray(data.rows)) {
+      const sample = data.rows.slice(0, 120);
+      const cols = sample.length ? Object.keys(sample[0]) : [];
+      document.getElementById("rawViewer").innerHTML = `<div class="muted small" style="margin-bottom:8px">Showing ${sample.length} of ${data.rows.length} CSV rows.</div>` +
+        `<div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+        sample.map((r) => `<tr>${cols.map((c) => `<td>${esc(r[c])}</td>`).join("")}</tr>`).join("") +
+        `</tbody></table></div>`;
+      return;
+    }
+
     document.getElementById("rawViewer").textContent = JSON.stringify(data, null, 2).slice(0, 60000);
+
+    // Handle live run JSON (`blood-rush-live-v1`)
+    if (data.schema === "blood-rush-live-v1") {
+      const items = Object.entries(data.results || {}).map(([k, v]) => ({ key: k, ...v }));
+      if (data.mode === "race" && items.length) {
+        items.sort((a, b) => a.median_ns - b.median_ns);
+        renderSvgBarChart(
+          "resultsRaceChart",
+          items.map((e) => ({ key: e.key, label: e.language || e.key, value: e.median_ns / 1e6 })),
+          { valueFmt: (i) => `${i.value.toFixed(3)} ms`, unitLabel: "Live solver-only median (ms per 100 mazes)" }
+        );
+      } else if (data.mode === "blink" && items.length) {
+        items.sort((a, b) => b.completed_mazes - a.completed_mazes);
+        renderSvgBarChart(
+          "resultsBlinkChart",
+          items.map((e) => ({ key: e.key, label: e.language || e.key, value: e.completed_mazes })),
+          { valueFmt: (i) => `${i.value.toLocaleString()} mazes`, unitLabel: `Live solver-only Blink (${data.config.budget_ms} ms)` }
+        );
+      }
+      return;
+    }
+
+    // Handle legacy `latest.json`
+    if (Array.isArray(data.race) && Array.isArray(data.blink)) {
+      const rSorted = [...data.race].sort((a, b) => a.median_ns - b.median_ns);
+      renderSvgBarChart(
+        "resultsRaceChart",
+        rSorted.map((e) => ({ key: e.key, label: e.label || e.key, value: e.median_ns / 1e6 })),
+        { valueFmt: (i) => `${i.value.toFixed(3)} ms`, unitLabel: "Legacy latest.json solver-only median (ms per 100 mazes)" }
+      );
+      const bSorted = [...data.blink].sort((a, b) => b.completed_mazes - a.completed_mazes);
+      renderSvgBarChart(
+        "resultsBlinkChart",
+        bSorted.map((e) => ({ key: e.key, label: e.label || e.key, value: e.completed_mazes })),
+        { valueFmt: (i) => `${i.value.toLocaleString()} mazes`, unitLabel: "Legacy latest.json Blink (200 ms)" }
+      );
+      return;
+    }
 
     if (data.schema === "blood-rush-stage5-v1") {
       // Solver-only Race
@@ -618,16 +706,16 @@
       <article class="disc-card">
         <div class="disc-head">
           <div>
-            <div class="disc-title">${esc(d.title)}</div>
+            <div class="disc-title">${inlineFmt(d.title)}</div>
             <div class="disc-meta">${esc(d.category)} · ${esc(d.evidence)}</div>
           </div>
           <span class="badge ${d.status === "VERIFIED" ? "ok" : "warn"}">${esc(d.status)}</span>
         </div>
-        <div class="disc-row"><strong>Investigated:</strong> ${esc(d.investigated)}</div>
-        <div class="disc-row"><strong>Expected:</strong> ${esc(d.expected)}</div>
-        <div class="disc-row"><strong>Actual:</strong> ${esc(d.actual)}</div>
+        <div class="disc-row"><strong>Investigated:</strong> ${inlineFmt(d.investigated)}</div>
+        <div class="disc-row"><strong>Expected:</strong> ${inlineFmt(d.expected)}</div>
+        <div class="disc-row"><strong>Actual:</strong> ${inlineFmt(d.actual)}</div>
         <pre class="disc-code"><code>${esc(d.code)}</code></pre>
-        <div class="disc-row"><strong>Why it matters:</strong> ${esc(d.why_it_matters)}</div>
+        <div class="disc-row"><strong>Why it matters:</strong> ${inlineFmt(d.why_it_matters)}</div>
       </article>`
       )
       .join("");

@@ -130,6 +130,60 @@ class TestBloodRushAppServer(unittest.TestCase):
         after = hashlib.sha256(STAGE5_JSON.read_bytes()).hexdigest()
         self.assertEqual(after, self.stage5_hash_before)
 
+    def test_idle_stop_and_race_cancellation_releases_lock(self):
+        # Idle stop should report stopping=False
+        code_idle, idle_resp = http_json(f"{self.base}/api/run/stop", method="POST")
+        self.assertEqual(code_idle, 200)
+        self.assertFalse(idle_resp["stopping"])
+
+        # Start a longer race (50 reps) and immediately request stop
+        code, started = http_json(
+            f"{self.base}/api/run/start",
+            method="POST",
+            body={"mode": "race", "workload": "batch_50x50_100", "warmup": 2, "reps": 50},
+        )
+        self.assertEqual(code, 202)
+        self.assertEqual(started["status"], "running")
+
+        time.sleep(0.05)
+        code_stop, stop_resp = http_json(f"{self.base}/api/run/stop", method="POST")
+        self.assertEqual(code_stop, 200)
+        self.assertTrue(stop_resp["stopping"])
+
+        deadline = time.time() + 10
+        snap = started
+        while time.time() < deadline:
+            _, snap = http_json(f"{self.base}/api/run/status")
+            if snap["status"] != "running":
+                break
+            time.sleep(0.05)
+
+        self.assertIn(snap["status"], ("stopped", "completed"))
+        if snap.get("saved_file"):
+            lp = RESULTS_DIR / snap["saved_file"]
+            if lp.exists():
+                lp.unlink()
+
+        # Lock MUST be released so a subsequent run can start cleanly
+        code_next, next_snap = http_json(
+            f"{self.base}/api/run/start",
+            method="POST",
+            body={"mode": "blink", "workload": "batch_50x50_100", "warmup": 0, "budget_ms": 50},
+        )
+        self.assertEqual(code_next, 202)
+        self.assertEqual(next_snap["status"], "running")
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            _, snap2 = http_json(f"{self.base}/api/run/status")
+            if snap2["status"] != "running":
+                break
+            time.sleep(0.1)
+        self.assertEqual(snap2["status"], "completed")
+        if snap2.get("saved_file"):
+            lp = RESULTS_DIR / snap2["saved_file"]
+            if lp.exists():
+                lp.unlink()
+
     def test_live_blink_run_completes_and_preserves_stage5(self):
         code, started = http_json(
             f"{self.base}/api/run/start",
