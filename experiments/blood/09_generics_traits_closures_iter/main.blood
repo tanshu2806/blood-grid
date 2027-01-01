@@ -1,0 +1,116 @@
+namespace exp09_generics_traits_closures_iter
+
+// Experiment 09: Generics, traits, impl, closures, iterators, const, requires/ensures contracts
+
+// Custom trait (strictly pure: no `needs`; receiver is named explicitly, never `self`)
+pub trait Score {
+    fn score(x: Self) -> u64
+}
+
+@derive(Copy, Eq, Show)
+pub struct Cell {
+    pub x: u64,
+    pub y: u64,
+}
+
+impl Score for Cell {
+    fn score(c: Cell) -> u64 {
+        c.x + c.y
+    }
+}
+
+// Generic function bounded by custom trait
+pub fn best_score<T: Score>(a: T, b: T) -> u64 {
+    std.num.max(a.score(), b.score())
+}
+
+// Generic struct
+pub struct Pair<T> {
+    pub first: T,
+    pub second: T,
+}
+
+// Contract preconditions & postconditions
+pub fn manhattan(a: Cell, b: Cell) -> u64 ensures { r => r <= (a.x + b.x + a.y + b.y) } {
+    let dx = if a.x > b.x { a.x - b.x } else { b.x - a.x }
+    let dy = if a.y > b.y { a.y - b.y } else { b.y - a.y }
+    dx + dy
+}
+
+// Custom iterator implementing std.Iter<u64>
+pub struct StepCounter {
+    pub cur: u64,
+    pub end: u64,
+}
+
+impl std.Iter<u64> for StepCounter {
+    fn next(mut s: StepCounter) -> Option<u64> {
+        if s.cur >= s.end { return .None }
+        let v = s.cur
+        s.cur += 1
+        .Some(v)
+    }
+}
+
+pub const GRID_W: u64 = 50
+pub const GRID_H: u64 = 50
+pub const TOTAL_CELLS: u64 = GRID_W * GRID_H
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let a = Cell { x: 1, y: 2 }
+    let b = Cell { x: 4, y: 6 }
+    let best = best_score(a, b)
+    let dist = manhattan(a, b)
+
+    // Inline capturing closure passed to std.iter.filter_map_fold
+    let threshold: u64 = 3
+    let nums: [u64; 5] = [1, 2, 3, 4, 5]
+    let sum_big = std.iter.filter_map_fold(
+        nums,
+        0u64,
+        { x => x >= threshold },
+        { x => x * 10 },
+        { move acc, move v => acc + v },
+    )
+
+    // Custom iterator in `for` loop
+    let iter_sum: u64 = 0
+    let counter = StepCounter { cur: 1, end: 5 }
+    for v in counter {
+        iter_sum += v
+    }
+
+    // `for ... else`
+    let found_flag = for x in nums {
+        if x == 99 { break true }
+    } else {
+        false
+    }
+
+    let out = "const_cells=${TOTAL_CELLS} best=${best} dist=${dist} fmf=${sum_big} iter_sum=${iter_sum} found99=${found_flag}\n"
+    std.sys.Stdio.write_out(out)?
+}
+
+test "generics, traits, and contracts" {
+    let p = Pair { first: Cell { x: 2, y: 3 }, second: Cell { x: 1, y: 9 } }
+    assert best_score(p.first, p.second) == 10
+    assert manhattan(p.first, p.second) == 7
+}
+
+test "inline closure and custom std.Iter" {
+    let limit: u64 = 4
+    let vals: [u64; 4] = [2, 4, 6, 8]
+    let filtered = std.iter.filter_map_fold(
+        vals,
+        0u64,
+        { x => x > limit },
+        { x => x },
+        { move acc, move v => acc + v },
+    )
+    assert filtered == 14
+
+    let c = StepCounter { cur: 0, end: 4 }
+    let s: u64 = 0
+    for v in c { s += v }
+    assert s == 6
+}

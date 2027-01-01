@@ -1,0 +1,68 @@
+namespace exp10_conc_mem
+
+// Experiment 10: Low-level memory inspection, Arena, Box, Atomic, Channel, and PoolTasks par_map
+
+pub struct Node {
+    pub x: u32,
+    pub y: u32,
+    pub parent: i32,
+    pub flag: u8,
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    // Low-level layout inspection intrinsics
+    let sz_node = std.mem.size_of<Node>()
+    let al_node = std.mem.align_of<Node>()
+    let off_parent = std.mem.offset_of<Node>("parent")
+    let sz_str = std.mem.size_of<str>()
+    let sz_vec = std.mem.size_of<Vec<u64>>()
+    let sz_box = std.mem.size_of<Box<u64>>()
+
+    // Heap-owned Box<T>
+    let boxed = Box.new(42u64)
+
+    // Arena region service
+    let arena_sum = provide { std.mem.Arena } {
+        let a = Vec.filled<u64>(16, 3u64)
+        let s: u64 = 0
+        for x in a { s += x }
+        s
+    }
+
+    // Atomic counter
+    let counter = std.sync.Atomic.new(10u64)
+    let prev = counter.fetch_add(5u64, .SeqCst)
+    let now = counter.load(.SeqCst)
+
+    // Real parallel map over slice via PoolTasks
+    let inputs: [u64; 8] = [1, 2, 3, 4, 5, 6, 7, 8]
+    let squares = provide { std.tasks.PoolTasks } {
+        std.tasks.par_map(inputs) { x => x * x }
+    }
+    let sq_sum: u64 = 0
+    for s in squares { sq_sum += s }
+
+    let boxed_val = boxed.get()
+    let out = "Node(sz=${sz_node},align=${al_node},off_parent=${off_parent}) str=${sz_str}B Vec=${sz_vec}B Box=${sz_box}B boxed=${boxed_val} arena=${arena_sum} atomic=${prev}->${now} par_sq_sum=${sq_sum}\n"
+    std.sys.Stdio.write_out(out)?
+}
+
+test "type layout matches zero-RC 24B buffer docs" {
+    assert std.mem.size_of<str>() == 24
+    assert std.mem.size_of<Vec<u64>>() == 24
+    assert std.mem.size_of<Box<u64>>() == 8
+    assert std.mem.size_of<Node>() == 16
+}
+
+test "atomic fetch_add and parallel map" {
+    let a = std.sync.Atomic.new(0u64)
+    let _ = a.fetch_add(7u64, .AcqRel)
+    assert a.load(.Acquire) == 7
+
+    let xs: [u64; 4] = [2, 3, 4, 5]
+    let ys = provide { std.tasks.PoolTasks } {
+        std.tasks.par_map(xs) { v => v + 10 }
+    }
+    assert ys[0] == 12
+    assert ys[3] == 15
+}

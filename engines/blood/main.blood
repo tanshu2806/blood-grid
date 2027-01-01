@@ -1,0 +1,620 @@
+namespace blood_rush_solver
+
+// BLOOD RUSH - Blood BFS Solver (v0.0.30)
+// Supports:
+//   1. Default protocol mode (ENGINE_PROTOCOL_V1): JSON on stdin -> JSON on stdout
+//   2. Batch benchmark mode: --batch <file.rush> --mode race|blink [--warmup W] [--reps R] [--budget-ms MS]
+
+@derive(std.Json)
+pub struct MazeInput {
+    pub width: u64,
+    pub height: u64,
+    pub seed: u64,
+    pub grid: Vec<str>,
+    pub start: Vec<u64>,
+    pub goal: Vec<u64>,
+}
+
+pub struct Maze {
+    pub width: u64,
+    pub height: u64,
+    pub sx: u64,
+    pub sy: u64,
+    pub gx: u64,
+    pub gy: u64,
+    pub grid: Vec<u8>,
+}
+
+@derive(Copy)
+pub struct SolveResult {
+    pub found: bool,
+    pub path_length: u64,
+    pub visited_count: u64,
+}
+
+pub struct BfsWorkspace {
+    pub visited: Vec<u32>,
+    pub parent: Vec<i32>,
+    pub queue: Vec<u64>,
+    pub path_buf: Vec<u64>,
+    pub stamp: u32,
+}
+
+pub fn make_workspace(max_cells: u64) -> BfsWorkspace {
+    BfsWorkspace {
+        visited: Vec.filled(max_cells, 0u32),
+        parent: Vec.filled(max_cells, -1i32),
+        queue: Vec.filled(max_cells, 0u64),
+        path_buf: Vec.with_capacity<u64>(max_cells),
+        stamp: 0u32,
+    }
+}
+
+pub fn ensure_capacity(mut ws: BfsWorkspace, size: u64) {
+    if ws.visited.len() < size {
+        ws.visited = Vec.filled(size, 0u32)
+        ws.parent = Vec.filled(size, -1i32)
+        ws.queue = Vec.filled(size, 0u64)
+        ws.stamp = 0u32
+    }
+}
+
+pub fn solve_bfs(mut ws: BfsWorkspace, m: Maze) -> SolveResult {
+    let width = m.width
+    let height = m.height
+    let size = width * height
+    ensure_capacity(mut ws, size)
+
+    let start_idx = m.sy * width + m.sx
+    let goal_idx = m.gy * width + m.gx
+
+    let hash_byte: u8 = '#'
+    let dot_byte: u8 = '.'
+
+    if m.grid[start_idx] == hash_byte || m.grid[goal_idx] == hash_byte {
+        ws.path_buf.clear()
+        return SolveResult { found: false, path_length: 0, visited_count: 0 }
+    }
+
+    if start_idx == goal_idx {
+        ws.path_buf.clear()
+        ws.path_buf.push(start_idx)
+        return SolveResult { found: true, path_length: 0, visited_count: 1 }
+    }
+
+    ws.stamp = ws.stamp + 1u32
+    if ws.stamp == 0x7FFFFFFFu32 {
+        for i in 0..ws.visited.len() {
+            ws.visited[i] = 0u32
+        }
+        ws.stamp = 1u32
+    }
+    let s = ws.stamp
+
+    let head: u64 = 0
+    let tail: u64 = 0
+    let explored: u64 = 0
+    ws.visited[start_idx] = s
+    ws.parent[start_idx] = -1i32
+    ws.queue[tail] = start_idx
+    tail += 1
+
+    let found = false
+    // Canonical 4-direction order: Right (+1,0), Down (0,+1), Left (-1,0), Up (0,-1)
+    while head < tail {
+        let cur = ws.queue[head]
+        head += 1
+        explored += 1
+        if cur == goal_idx {
+            found = true
+            break
+        }
+        let cx = cur % width
+        let cy = cur / width
+
+        if cx + 1 < width {
+            let n = cur + 1
+            if ws.visited[n] != s && m.grid[n] == dot_byte {
+                ws.visited[n] = s
+                ws.parent[n] = cur.to_i32()
+                ws.queue[tail] = n
+                tail += 1
+            }
+        }
+        if cy + 1 < height {
+            let n = cur + width
+            if ws.visited[n] != s && m.grid[n] == dot_byte {
+                ws.visited[n] = s
+                ws.parent[n] = cur.to_i32()
+                ws.queue[tail] = n
+                tail += 1
+            }
+        }
+        if cx > 0 {
+            let n = cur - 1
+            if ws.visited[n] != s && m.grid[n] == dot_byte {
+                ws.visited[n] = s
+                ws.parent[n] = cur.to_i32()
+                ws.queue[tail] = n
+                tail += 1
+            }
+        }
+        if cy > 0 {
+            let n = cur - width
+            if ws.visited[n] != s && m.grid[n] == dot_byte {
+                ws.visited[n] = s
+                ws.parent[n] = cur.to_i32()
+                ws.queue[tail] = n
+                tail += 1
+            }
+        }
+    }
+
+    ws.path_buf.clear()
+    if !found {
+        return SolveResult { found: false, path_length: 0, visited_count: explored }
+    }
+
+    let node: i32 = goal_idx.to_i32()
+    while node != -1i32 {
+        let idx = node.to_u64()
+        ws.path_buf.push(idx)
+        node = ws.parent[idx]
+    }
+
+    // Reverse path_buf in place
+    let len = ws.path_buf.len()
+    let left: u64 = 0
+    if len > 1 {
+        let right = len - 1
+        while left < right {
+            let tmp = ws.path_buf[left]
+            ws.path_buf[left] = ws.path_buf[right]
+            ws.path_buf[right] = tmp
+            left += 1
+            right -= 1
+        }
+    }
+
+    SolveResult { found: true, path_length: len - 1, visited_count: explored }
+}
+
+pub fn load_rush_batch(path: str) -> Vec<Maze> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let text = std.sys.Fs.read_text(path)?
+    let lines = text.lines()
+    if lines.len() == 0 {
+        fail std.Malformed { at: 0 }
+    }
+    let count = std.num.parse_u64(lines[0].trim())?
+    let mazes = Vec.with_capacity<Maze>(count)
+    for i in 0..count {
+        let header_idx = 1 + 2 * i
+        let grid_idx = 2 + 2 * i
+        let parts = lines[header_idx].trim().split(" ")
+        if parts.len() < 7 {
+            fail std.Malformed { at: header_idx }
+        }
+        let width = std.num.parse_u64(parts[0])?
+        let height = std.num.parse_u64(parts[1])?
+        let sx = std.num.parse_u64(parts[2])?
+        let sy = std.num.parse_u64(parts[3])?
+        let gx = std.num.parse_u64(parts[4])?
+        let gy = std.num.parse_u64(parts[5])?
+        let grid_str = lines[grid_idx].trim()
+        let expected = width * height
+        if grid_str.len() != expected {
+            fail std.Malformed { at: grid_idx }
+        }
+        let grid = std.bytes.of_str(grid_str)
+        mazes.push(Maze {
+            width: width,
+            height: height,
+            sx: sx,
+            sy: sy,
+            gx: gx,
+            gy: gy,
+            grid: move grid,
+        })
+    }
+    mazes
+}
+
+pub fn compute_median(ns_list: Vec<u64>) -> u64 {
+    let copy = ns_list.clone()
+    copy.sort()
+    let n = copy.len()
+    let mid = n / 2
+    if n % 2 == 1 {
+        copy[mid]
+    } else {
+        (copy[mid - 1] + copy[mid]) / 2
+    }
+}
+
+pub fn emit_protocol_json(m: Maze, ws: BfsWorkspace, res: SolveResult) -> str {
+    let w = std.json.Writer.new()
+    w.begin_object()
+    w.key("found")
+    w.bool(res.found)
+    w.key("path")
+    w.begin_array()
+    if res.found {
+        for i in 0..ws.path_buf.len() {
+            let idx = ws.path_buf[i]
+            w.begin_array()
+            w.u64(idx % m.width)
+            w.u64(idx / m.width)
+            w.end_array()
+        }
+    }
+    w.end_array()
+    w.key("path_length")
+    w.u64(res.path_length)
+    w.end_object()
+    w.finish()
+}
+
+pub fn validate_maze_input(inp: MazeInput) -> Maze fails { std.Malformed } {
+    if inp.width == 0 || inp.height == 0 {
+        fail std.Malformed { at: 0 }
+    }
+    if inp.grid.len() != inp.height {
+        fail std.Malformed { at: 1 }
+    }
+    if inp.start.len() != 2 || inp.goal.len() != 2 {
+        fail std.Malformed { at: 2 }
+    }
+    let sx = inp.start[0]
+    let sy = inp.start[1]
+    let gx = inp.goal[0]
+    let gy = inp.goal[1]
+    if sx >= inp.width || sy >= inp.height || gx >= inp.width || gy >= inp.height {
+        fail std.Malformed { at: 3 }
+    }
+    let total = inp.width * inp.height
+    let flat = Vec.with_capacity<u8>(total)
+    let dot_b: u8 = '.'
+    let hash_b: u8 = '#'
+    for y in 0..inp.height {
+        let row = inp.grid[y]
+        if row.len() != inp.width {
+            fail std.Malformed { at: y }
+        }
+        for x in 0..row.len() {
+            let ch = row.byte(x)
+            if ch != dot_b && ch != hash_b {
+                fail std.Malformed { at: y * inp.width + x }
+            }
+            flat.push(ch)
+        }
+    }
+    Maze {
+        width: inp.width,
+        height: inp.height,
+        sx: sx,
+        sy: sy,
+        gx: gx,
+        gy: gy,
+        grid: move flat,
+    }
+}
+
+pub fn run_protocol() needs { std.sys.Stdio } fails { std.sys.IoError, std.json.Bad, std.Malformed } {
+    let bytes = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+    let raw = bytes.to_str()?
+    let inp = std.json.decode<MazeInput>(raw)?
+    let m = validate_maze_input(inp)?
+    let ws = make_workspace(m.width * m.height)
+    let res = solve_bfs(mut ws, m)
+    let out = emit_protocol_json(m, ws, res)
+    std.sys.Stdio.write_out(out)?
+    std.sys.Stdio.write_out("\n")?
+}
+
+pub fn run_batch(path: str, mode: str, warmup: u64, reps: u64, budget_ms: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let mazes = load_rush_batch(path)?
+    let max_cells: u64 = 0
+    for i in 0..mazes.len() {
+        let cells = mazes[i].width * mazes[i].height
+        if cells > max_cells {
+            max_cells = cells
+        }
+    }
+    let ws = make_workspace(max_cells)
+    let n_mazes = mazes.len()
+
+    // Warm-up (untimed)
+    let warm_sink: u64 = 0
+    for _w in 0..warmup {
+        for i in 0..n_mazes {
+            let r = solve_bfs(mut ws, mazes[i])
+            warm_sink += r.path_length
+        }
+    }
+    let _ = warm_sink.black_box()
+
+    if mode == "race" {
+        let rep_ns = Vec.with_capacity<u64>(reps)
+        let found_count: u64 = 0
+        let checksum: u64 = 0
+        let total_allocs: u64 = 0
+        let total_copies: u64 = 0
+
+        for _r in 0..reps {
+            let fc: u64 = 0
+            let cs: u64 = 0
+            let a0 = std.perf.heap_allocs()
+            let c0 = std.perf.buffer_copies()
+            let t0 = std.perf.now_ns()
+            for i in 0..n_mazes {
+                let res = solve_bfs(mut ws, mazes[i])
+                if res.found {
+                    fc += 1
+                    cs += res.path_length
+                }
+            }
+            let t1 = std.perf.now_ns()
+            let a1 = std.perf.heap_allocs()
+            let c1 = std.perf.buffer_copies()
+            rep_ns.push(t1 - t0)
+            found_count = fc
+            checksum = cs
+            total_allocs += (a1 - a0)
+            total_copies += (c1 - c0)
+        }
+
+        let total_ns: u64 = 0
+        for i in 0..rep_ns.len() {
+            total_ns += rep_ns[i]
+        }
+        let median_ns = compute_median(rep_ns)
+        let mean_ns = total_ns / reps
+        let completed = n_mazes * reps
+        let throughput = if total_ns > 0 {
+            completed.to_f64() / (total_ns.to_f64() / 1000000000.0)
+        } else {
+            0.0
+        }
+
+        let w = std.json.Writer.new()
+        w.begin_object()
+        w.field_str("engine", "blood")
+        w.field_str("mode", "race")
+        w.field_u64("mazes_per_rep", n_mazes)
+        w.field_u64("warmup", warmup)
+        w.field_u64("reps", reps)
+        w.key("rep_ns")
+        w.begin_array()
+        for i in 0..rep_ns.len() {
+            w.u64(rep_ns[i])
+        }
+        w.end_array()
+        w.field_u64("total_ns", total_ns)
+        w.field_u64("mean_ns", mean_ns)
+        w.field_u64("median_ns", median_ns)
+        w.field_u64("completed_mazes", completed)
+        w.field_f64("throughput_mazes_per_sec", throughput)
+        w.field_u64("found_count_per_rep", found_count)
+        w.field_u64("path_length_sum_per_rep", checksum)
+        w.field_u64("heap_allocs_timed", total_allocs)
+        w.field_u64("buffer_copies_timed", total_copies)
+        w.end_object()
+        std.sys.Stdio.write_out(w.finish())?
+        std.sys.Stdio.write_out("\n")?
+        return ()
+    }
+
+    if mode == "blink" {
+        let budget_ns = budget_ms * 1000000u64
+        let completed: u64 = 0
+        let found_total: u64 = 0
+        let checksum: u64 = 0
+        let idx: u64 = 0
+        let elapsed_ns: u64 = 0
+        let a0 = std.perf.heap_allocs()
+        let c0 = std.perf.buffer_copies()
+        let t0 = std.perf.now_ns()
+        while true {
+            let res = solve_bfs(mut ws, mazes[idx])
+            if res.found {
+                found_total += 1
+                checksum += res.path_length
+            }
+            completed += 1
+            idx += 1
+            if idx == n_mazes {
+                idx = 0
+            }
+            elapsed_ns = std.perf.now_ns() - t0
+            if elapsed_ns >= budget_ns {
+                break
+            }
+        }
+        let a1 = std.perf.heap_allocs()
+        let c1 = std.perf.buffer_copies()
+        let throughput = if elapsed_ns > 0 {
+            completed.to_f64() / (elapsed_ns.to_f64() / 1000000000.0)
+        } else {
+            0.0
+        }
+
+        let w = std.json.Writer.new()
+        w.begin_object()
+        w.field_str("engine", "blood")
+        w.field_str("mode", "blink")
+        w.field_u64("budget_ms", budget_ms)
+        w.field_u64("completed_mazes", completed)
+        w.field_u64("elapsed_ns", elapsed_ns)
+        w.field_f64("throughput_mazes_per_sec", throughput)
+        w.field_u64("found_total", found_total)
+        w.field_u64("path_length_sum", checksum)
+        w.field_u64("heap_allocs_timed", a1 - a0)
+        w.field_u64("buffer_copies_timed", c1 - c0)
+        w.end_object()
+        std.sys.Stdio.write_out(w.finish())?
+        std.sys.Stdio.write_out("\n")?
+        return ()
+    }
+
+    fail std.Malformed { at: 0 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let batch_path = ""
+        let mode = "race"
+        let warmup: u64 = 3
+        let reps: u64 = 15
+        let budget_ms: u64 = 200
+
+        let i: u64 = 0
+        while i < args.len() {
+            let flag = args[i]
+            if i + 1 >= args.len() {
+                std.sys.Stdio.eprintln("Missing value for ${flag}")
+                return 1u8
+            }
+            let val = args[i + 1]
+            if flag == "--batch" {
+                batch_path = val.clone()
+            } else if flag == "--mode" {
+                mode = val.clone()
+            } else if flag == "--warmup" {
+                warmup = std.num.parse_u64(val) ?? 3
+            } else if flag == "--reps" {
+                reps = std.num.parse_u64(val) ?? 15
+            } else if flag == "--budget-ms" {
+                budget_ms = std.num.parse_u64(val) ?? 200
+            } else {
+                std.sys.Stdio.eprintln("Unknown argument: ${flag}")
+                return 1u8
+            }
+            i += 2
+        }
+
+        if batch_path.is_empty() {
+            try {
+                run_protocol()?
+                return 0u8
+            } catch {
+                std.sys.IoError { .. } => { std.sys.Stdio.eprintln("IO error"); return 1u8 },
+                std.json.Bad { .. } => { std.sys.Stdio.eprintln("JSON parse error"); return 1u8 },
+                std.Malformed { .. } => { std.sys.Stdio.eprintln("Malformed input"); return 1u8 },
+            }
+        }
+
+        try {
+            run_batch(batch_path, mode, warmup, reps, budget_ms)?
+            0u8
+        } catch {
+            std.sys.IoError { .. } => { std.sys.Stdio.eprintln("IO error"); 1u8 },
+            std.Malformed { .. } => { std.sys.Stdio.eprintln("Malformed batch"); 1u8 },
+            std.Overflow { .. } => { std.sys.Stdio.eprintln("Integer overflow in config"); 1u8 },
+        }
+    }
+}
+
+test "bfs simple reachable grid" {
+    let raw = std.bytes.of_str("...#..")
+    let m = Maze { width: 3, height: 2, sx: 0, sy: 0, gx: 2, gy: 1, grid: move raw }
+    let ws = make_workspace(6)
+    let r = solve_bfs(mut ws, m)
+    assert r.found
+    assert r.path_length == 3
+}
+
+test "bfs unreachable grid" {
+    let raw = std.bytes.of_str(".##.")
+    let m = Maze { width: 2, height: 2, sx: 0, sy: 0, gx: 1, gy: 1, grid: move raw }
+    let ws = make_workspace(4)
+    let r = solve_bfs(mut ws, m)
+    assert !r.found
+    assert r.path_length == 0
+}
+
+test "bfs start equals goal" {
+    let raw = std.bytes.of_str(".")
+    let m = Maze { width: 1, height: 1, sx: 0, sy: 0, gx: 0, gy: 0, grid: move raw }
+    let ws = make_workspace(1)
+    let r = solve_bfs(mut ws, m)
+    assert r.found
+    assert r.path_length == 0
+    assert ws.path_buf.len() == 1
+}
+
+test "bfs straight-line path" {
+    let raw = std.bytes.of_str(".....")
+    let m = Maze { width: 5, height: 1, sx: 0, sy: 0, gx: 4, gy: 0, grid: move raw }
+    let ws = make_workspace(5)
+    let r = solve_bfs(mut ws, m)
+    assert r.found
+    assert r.path_length == 4
+    assert r.visited_count == 5
+    assert ws.path_buf[0] == 0
+    assert ws.path_buf[4] == 4
+}
+
+test "bfs multiple shortest paths uses canonical right-first order" {
+    let raw = std.bytes.of_str("................")
+    let m = Maze { width: 4, height: 4, sx: 0, sy: 0, gx: 3, gy: 3, grid: move raw }
+    let ws = make_workspace(16)
+    let r = solve_bfs(mut ws, m)
+    assert r.found
+    assert r.path_length == 6
+    assert ws.path_buf[0] == 0
+    assert ws.path_buf[1] == 1
+    assert ws.path_buf[2] == 2
+    assert ws.path_buf[3] == 3
+}
+
+test "bfs obstacle-heavy winding corridor" {
+    let raw = std.bytes.of_str(".....####.......####.....")
+    let m = Maze { width: 5, height: 5, sx: 0, sy: 0, gx: 4, gy: 4, grid: move raw }
+    let ws = make_workspace(25)
+    let r = solve_bfs(mut ws, m)
+    assert r.found
+    assert r.path_length == 16
+}
+
+test "validation rejects invalid coordinates dimensions and symbols" {
+    let bad_coords = MazeInput {
+        width: 2, height: 2, seed: 0,
+        grid: ["..", ".."],
+        start: [5, 0], goal: [1, 1],
+    }
+    let res1: Option<Maze> = try validate_maze_input(bad_coords)
+    assert res1.is_none()
+
+    let bad_sym = MazeInput {
+        width: 2, height: 1, seed: 0,
+        grid: [".X"],
+        start: [0, 0], goal: [1, 0],
+    }
+    let res2: Option<Maze> = try validate_maze_input(bad_sym)
+    assert res2.is_none()
+
+    let bad_dim = MazeInput {
+        width: 0, height: 1, seed: 0,
+        grid: [""],
+        start: [0, 0], goal: [0, 0],
+    }
+    let res3: Option<Maze> = try validate_maze_input(bad_dim)
+    assert res3.is_none()
+}
+
+test "malformed json is rejected by std.json.decode" {
+    let bad: Option<MazeInput> = try std.json.decode<MazeInput>("{width: broken")
+    assert bad.is_none()
+}
+
+test "bfs zero heap allocations inside hot loop" {
+    let raw = std.bytes.of_str("............#.#.#....#......")
+    let m = Maze { width: 7, height: 4, sx: 0, sy: 0, gx: 6, gy: 3, grid: move raw }
+    let ws = make_workspace(28)
+    let _ = solve_bfs(mut ws, m)
+    let a0 = std.perf.heap_allocs()
+    let _ = solve_bfs(mut ws, m)
+    let a1 = std.perf.heap_allocs()
+    assert a1 == a0
+}

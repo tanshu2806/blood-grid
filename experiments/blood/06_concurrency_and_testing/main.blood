@@ -1,0 +1,35 @@
+namespace exp06_concurrency_testing
+
+// Experiment 06: Structured concurrency (deterministic race), std.perf.now_ns, and property-style tests
+
+pub fn fib_iter(n: u64) -> u64 {
+    loop (i: u64 = 0, a: u64 = 0, b: u64 = 1) {
+        if i >= n { break a }
+        continue(i + 1, b, a + b)
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let t0 = std.perf.now_ns()
+    let f = fib_iter(30)
+    let t1 = std.perf.now_ns()
+    let a0 = std.perf.heap_allocs()
+    let _ = fib_iter(30)
+    let a1 = std.perf.heap_allocs()
+    std.sys.Stdio.write_out("fib(30)=${f} elapsed_ns=${t1 - t0} allocs=${a1 - a0}\n")?
+}
+
+test "deterministic race picks faster simulated task" {
+    provide { std.tasks.Tasks.Deterministic } {
+        let winner = race {
+            { std.tasks.sleep(std.time.millis(40))?; "slow" },
+            { std.tasks.sleep(std.time.millis(10))?; "fast" },
+        }
+        assert winner == "fast"
+    }
+}
+
+test "fib_iter is monotonic" (seed: u64, mut random: std.Tape) {
+    let n = random.pick(40)
+    assert fib_iter(n + 1) >= fib_iter(n)
+}

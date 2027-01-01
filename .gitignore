@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Compiled binaries, libraries & debug symbols
+*.exe
+*.dll
+*.so
+*.dylib
+*.pdb
+*.obj
+*.o
+*.a
+*.lib
+*.ilk
+*.profraw
+*.profdata
+
+# Local toolchains, archives & scratch directories
+tools/
+blood-*-windows-x86_64.zip
+blood-*-linux-*.tar.gz
+blood-*-macos-*.tar.gz
+SHA256SUMS.txt
+.blood/
+**/target/
+
+# Ephemeral / local benchmark outputs
+benchmarks/results/live_*.json
+
+# Unpublished drafts
+docs/LINKEDIN_DRAFT.md
+
+# Node / frontend dependencies (if added)
+node_modules/
+dist/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

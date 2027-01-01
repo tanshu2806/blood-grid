@@ -1,0 +1,5 @@
+Package {
+    name: "exp08_stdlib_deep"
+    version: "0.1.0"
+    entry: "exp08_stdlib_math_time_cli_fs.main"
+}

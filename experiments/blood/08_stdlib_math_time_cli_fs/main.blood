@@ -1,0 +1,53 @@
+namespace exp08_stdlib_math_time_cli_fs
+
+// Experiment 08: Math (std.f64/std.num), Time (std.time.Timer + Clock.Fixed), CLI args, real Fs via TempDir
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            let args = std.os.args()
+            let arg_count = args.len()
+            let first = if arg_count > 0 { args[0] } else { "<none>" }
+
+            // Math lives in std.f64 & std.num (not std.math)
+            let hyp = std.f64.hypot(3.0, 4.0)
+            let clamped = std.num.clamp(120u64, 0u64, 100u64)
+            let fma_v = std.f64.fma(2.0, 3.0, 4.0)
+            let parsed_hex = std.num.parse_u64_radix("2A", 16u8)?
+
+            // Real monotonic timer
+            let timer = std.time.Timer.start()
+            let _ = std.f64.hypot(12.0, 35.0)
+            let elapsed_ns = timer.elapsed_ns()
+
+            // Real filesystem write & read inside an auto-cleaned TempDir
+            let td = std.r#test.TempDir.with_prefix("blood_exp08_")?
+            defer std.r#test.TempDir.close_quiet(move td)
+            let p = td.join("probe.txt")?
+            std.sys.write_text(p, "hello from real fs")?
+            let read_back = std.sys.Fs.read_text(p)?
+
+            let out = "args=${arg_count} first=${first} hypot=${hyp} clamp=${clamped} fma=${fma_v} hex2A=${parsed_hex} timer_ns=${elapsed_ns} fs=${read_back}\n"
+            std.sys.Stdio.write_out(out)?
+            0u8
+        } catch {
+            std.sys.IoError { .. } => { std.sys.Stdio.eprintln("io error"); 1u8 },
+            std.Malformed { .. } => { std.sys.Stdio.eprintln("malformed error"); 1u8 },
+            std.Overflow { .. } => { std.sys.Stdio.eprintln("overflow error"); 1u8 },
+        }
+    }
+}
+
+test "deterministic clock mock" {
+    provide { std.sys.Clock.Fixed } {
+        let t = std.time.Timer.start()
+        assert t.elapsed_ns() == 0
+        assert t.elapsed_ms() == 0
+    }
+}
+
+test "std.num radix parsing and error handling" {
+    assert std.num.parse_u64_radix("FF", 16u8)? == 255
+    let bad: Option<u64> = try std.num.parse_u64("nope")
+    assert bad.is_none()
+}

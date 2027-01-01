@@ -1,0 +1,5 @@
+Package {
+    name: "exp05_json_fs"
+    version: "0.1.0"
+    entry: "exp05_json_fs.main"
+}

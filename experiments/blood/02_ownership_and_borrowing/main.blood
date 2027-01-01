@@ -1,0 +1,64 @@
+namespace exp02_ownership
+
+// Experiment 02: Call-site ownership annotations (borrow, mut, move) and views
+
+pub struct Counter {
+    pub value: u64,
+    pub label: str,
+}
+
+// Bare parameter = read-only borrow
+pub fn inspect(c: Counter) -> u64 {
+    c.value
+}
+
+// `mut` parameter = exclusive mutable borrow (caller must write `mut`)
+pub fn bump(mut c: Counter, delta: u64) {
+    c.value = c.value + delta
+}
+
+// `move` parameter = takes ownership (caller must write `move`)
+pub fn consume(move c: Counter) -> str {
+    "${c.label}=${c.value}"
+}
+
+// Slice returns a view without copying heap storage
+pub fn first_word(s: str) -> view str {
+    let idx = s.find(" ") ?? s.len()
+    s[0..idx]
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let c = Counter { value: 1, label: "visits" }
+    let before = inspect(c)
+    bump(mut c, 4)
+    let after = inspect(c)
+    let summary = consume(move c)
+    let head: view str = first_word("blood rush lab")
+    std.sys.Stdio.write_out("before=${before} after=${after} summary=${summary} head=${head}\n")?
+}
+
+test "borrow mut move lifecycle" {
+    let c = Counter { value: 10, label: "score" }
+    assert inspect(c) == 10
+    bump(mut c, 5)
+    assert inspect(c) == 15
+    let out = consume(move c)
+    assert out == "score=15"
+}
+
+test "view slicing does not allocate" {
+    let text = "deterministic bfs grid solver"
+    let allocs_before = std.perf.heap_allocs()
+    let w: view str = first_word(text)
+    let allocs_after = std.perf.heap_allocs()
+    assert w == "deterministic"
+    assert allocs_after == allocs_before
+}
+
+test "std.mem.take swaps out a string" {
+    let s = "original payload that exceeds inline buffer size"
+    let taken = std.mem.take(mut s)
+    assert s == ""
+    assert taken.starts_with("original")
+}

@@ -1,0 +1,67 @@
+namespace exp05_json_fs
+
+// Experiment 05: std.json.Writer, @derive(std.Json) round-trip, and std.sys.Fs
+
+@derive(std.Json, Eq, Show)
+pub struct MiniMaze {
+    pub width: u64,
+    pub height: u64,
+    pub grid: Vec<str>,
+    pub start: Vec<u64>,
+    pub goal: Vec<u64>,
+}
+
+pub fn build_with_writer() -> str {
+    let w = std.json.Writer.new()
+    w.begin_object()
+    w.key("width")
+    w.u64(2)
+    w.key("height")
+    w.u64(2)
+    w.key("grid")
+    w.begin_array()
+    w.str("..")
+    w.str(".#")
+    w.end_array()
+    w.key("start")
+    w.begin_array()
+    w.u64(0)
+    w.u64(0)
+    w.end_array()
+    w.key("goal")
+    w.begin_array()
+    w.u64(1)
+    w.u64(1)
+    w.end_array()
+    w.end_object()
+    w.finish()
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, std.json.Bad } {
+    let written = build_with_writer()
+    let decoded = std.json.decode<MiniMaze>(written)?
+    let reencoded = std.json.encode(decoded)
+    std.sys.Stdio.write_out("writer: ${written}\n")?
+    std.sys.Stdio.write_out("derive: ${reencoded}\n")?
+}
+
+test "Writer output decodes via derive std.Json" {
+    let raw = build_with_writer()
+    let m = std.json.decode<MiniMaze>(raw)?
+    assert m.width == 2
+    assert m.height == 2
+    assert m.grid.len() == 2
+    assert m.grid[0] == ".."
+    assert m.grid[1] == ".#"
+    assert std.json.encode(m) == raw
+}
+
+test "std.sys.Fs works with MemFs" {
+    provide { std.sys.MemFs } {
+        let path = "maze.json"
+        std.sys.write_text(path, build_with_writer())?
+        let content = std.sys.Fs.read_text(path)?
+        let m = std.json.decode<MiniMaze>(content)?
+        assert m.width == 2
+    }
+}

@@ -1,0 +1,66 @@
+namespace exp01_vars
+
+// Experiment 01: Variables, mutability, primitives, loops, overflow, structs/enums
+// Note: `let mut x = 0` is a compile error in Blood 0.0.30 (locals are mutable by default).
+
+@derive(Copy, Eq, Show)
+pub struct Point {
+    pub x: i64,
+    pub y: i64,
+}
+
+@derive(Copy, Eq, Show)
+pub enum Dir {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+@overflow(wrap)
+pub fn wrapping_add_u64(a: u64, b: u64) -> u64 {
+    a + b
+}
+
+pub fn sum_loop(n: u64) -> u64 {
+    loop (i: u64 = 0, acc: u64 = 0) {
+        if i >= n { break acc }
+        continue(i + 1, acc + i)
+    }
+}
+
+pub fn dir_delta(d: Dir) -> Point {
+    match d {
+        .Up => Point { x: 0, y: -1 },
+        .Down => Point { x: 0, y: 1 },
+        .Left => Point { x: -1, y: 0 },
+        .Right => Point { x: 1, y: 0 },
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let x: u64 = 10
+    x = x + 5
+    let total = sum_loop(x)
+    let w = wrapping_add_u64(std.u64.MAX, 1)
+    let p = dir_delta(.Right)
+    let msg = "x=${x}, sum(0..${x})=${total}, wrap=${w}, dir=(${p.x}, ${p.y})\n"
+    std.sys.Stdio.write_out(msg)?
+}
+
+test "default mutability and tail loop" {
+    let count: u64 = 1
+    count += 4
+    assert count == 5
+    assert sum_loop(5) == 10
+}
+
+test "wrapping vs checked overflow" {
+    assert wrapping_add_u64(std.u64.MAX, 1) == 0
+    assert wrapping_add_u64(std.u64.MAX, 42) == 41
+}
+
+test "structs and enums" {
+    let p = dir_delta(.Down)
+    assert p == Point { x: 0, y: 1 }
+}

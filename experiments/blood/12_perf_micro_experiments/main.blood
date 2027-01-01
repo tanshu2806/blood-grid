@@ -1,0 +1,228 @@
+namespace exp12_perf_micro
+
+// Experiment 12: Focused micro-experiments preparing for BFS in Blood
+// Measures: checked vs wrapping arithmetic, bitwise SplitMix64, flat Vec queue vs VecDeque vs Vec.remove(0),
+// zero-allocation @budget, real Fs I/O, and std.json.Writer vs @derive(std.Json).
+
+@derive(std.Json)
+pub struct MiniPayload {
+    pub width: u64,
+    pub height: u64,
+    pub found: bool,
+    pub path_length: u64,
+    pub label: str,
+}
+
+// 1. Checked vs wrapping integer arithmetic
+pub fn sum_checked(n: u64) -> u64 {
+    let acc: u64 = 0
+    for i in 0..n {
+        acc += i
+    }
+    acc
+}
+
+@overflow(wrap)
+pub fn sum_wrapping(n: u64) -> u64 {
+    let acc: u64 = 0
+    for i in 0..n {
+        acc += i
+    }
+    acc
+}
+
+// 2. Bitwise + u64 wraparound SplitMix64 loop
+@overflow(wrap)
+pub fn splitmix_loop(seed: u64, n: u64) -> u64 {
+    let state = seed
+    let xsum: u64 = 0
+    for _i in 0..n {
+        state = state + 0x9E3779B97F4A7C15u64
+        let z = state
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9u64
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBu64
+        z = z ^ (z >> 31)
+        xsum = xsum ^ z
+    }
+    xsum
+}
+
+// 3a. Flat Vec head/tail queue (BFS style)
+pub fn queue_flat_vec(mut buf: Vec<u64>, n: u64) -> u64 {
+    let head: u64 = 0
+    let tail: u64 = 0
+    for i in 0..n {
+        buf[tail] = i
+        tail += 1
+    }
+    let acc: u64 = 0
+    while head < tail {
+        acc += buf[head]
+        head += 1
+    }
+    acc
+}
+
+// 3b. std.VecDeque ring buffer
+pub fn queue_vecdeque(mut q: std.VecDeque<u64>, n: u64) -> u64 {
+    q.clear()
+    for i in 0..n {
+        q.push_back(i)
+    }
+    let acc: u64 = 0
+    while q.pop_front() is .Some(v) {
+        acc += v
+    }
+    acc
+}
+
+// 3c. Vec.remove(0) anti-pattern (O(N^2) shift)
+pub fn queue_vec_remove0(n: u64) -> u64 {
+    let v = Vec.with_capacity<u64>(n)
+    for i in 0..n {
+        v.push(i)
+    }
+    let acc: u64 = 0
+    while v.len() > 0 {
+        acc += v[0]
+        let _ = v.remove(0) ?? 0
+    }
+    acc
+}
+
+// 4. Budget-enforced zero-heap-allocation wrapper
+@budget(max_heap_allocs: 0, max_buffer_copies: 0)
+pub fn zero_alloc_flat_queue(mut buf: Vec<u64>, n: u64) -> u64 {
+    queue_flat_vec(mut buf, n)
+}
+
+pub fn json_writer_build(p: MiniPayload) -> str {
+    let w = std.json.Writer.new()
+    w.begin_object()
+    w.field_u64("width", p.width)
+    w.field_u64("height", p.height)
+    w.field_bool("found", p.found)
+    w.field_u64("path_length", p.path_length)
+    w.field_str("label", p.label)
+    w.end_object()
+    w.finish()
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            let n_arith: u64 = 1000000
+            let t0 = std.perf.now_ns()
+            let r_chk = sum_checked(n_arith).black_box()
+            let t1 = std.perf.now_ns()
+            let r_wrap = sum_wrapping(n_arith).black_box()
+            let t2 = std.perf.now_ns()
+            let r_mix = splitmix_loop(42u64, n_arith).black_box()
+            let t3 = std.perf.now_ns()
+
+            // Queues on N = 2500 (same size as a 50x50 grid!)
+            let n_q: u64 = 2500
+            let reps: u64 = 200
+            let flat = Vec.filled<u64>(n_q, 0u64)
+            let dq = std.VecDeque.with_capacity<u64>(n_q)
+
+            // Warm-up
+            let _ = queue_flat_vec(mut flat, n_q).black_box()
+            let _ = queue_vecdeque(mut dq, n_q).black_box()
+
+            let a0 = std.perf.heap_allocs()
+            let c0 = std.perf.buffer_copies()
+            let qt0 = std.perf.now_ns()
+            let qsum1: u64 = 0
+            for _r in 0..reps {
+                qsum1 = qsum1 ^ queue_flat_vec(mut flat, n_q)
+            }
+            let qt1 = std.perf.now_ns()
+            let q_flat_allocs = std.perf.heap_allocs() - a0
+            let q_flat_copies = std.perf.buffer_copies() - c0
+            let _ = qsum1.black_box()
+
+            let a1 = std.perf.heap_allocs()
+            let qt2 = std.perf.now_ns()
+            let qsum2: u64 = 0
+            for _r in 0..reps {
+                qsum2 = qsum2 ^ queue_vecdeque(mut dq, n_q)
+            }
+            let qt3 = std.perf.now_ns()
+            let q_dq_allocs = std.perf.heap_allocs() - a1
+            let _ = qsum2.black_box()
+
+            // Single run of Vec.remove(0) anti-pattern on N=2500
+            let qt4 = std.perf.now_ns()
+            let qsum3 = queue_vec_remove0(n_q).black_box()
+            let qt5 = std.perf.now_ns()
+
+            // File I/O round-trip (2500-byte maze-sized payload)
+            let payload_txt = ".".repeat(2500)
+            let td = std.r#test.TempDir.with_prefix("blood_exp12_")?
+            defer std.r#test.TempDir.close_quiet(move td)
+            let fpath = td.join("maze_2500.txt")?
+            let ft0 = std.perf.now_ns()
+            std.sys.write_text(fpath, payload_txt)?
+            let ft1 = std.perf.now_ns()
+            let back = std.sys.Fs.read_text(fpath)?
+            let ft2 = std.perf.now_ns()
+
+            // JSON processing (1000 encode/decode iterations)
+            let sample = MiniPayload { width: 50, height: 50, found: true, path_length: 98, label: "seed42" }
+            let j_reps: u64 = 1000
+            let ja0 = std.perf.heap_allocs()
+            let jt0 = std.perf.now_ns()
+            let jlen: u64 = 0
+            for _j in 0..j_reps {
+                let s = json_writer_build(sample)
+                jlen += s.len()
+            }
+            let jt1 = std.perf.now_ns()
+            let j_writer_allocs = std.perf.heap_allocs() - ja0
+
+            let ja1 = std.perf.heap_allocs()
+            let jt2 = std.perf.now_ns()
+            let jlen2: u64 = 0
+            for _j in 0..j_reps {
+                let s = std.json.encode(sample)
+                jlen2 += s.len()
+            }
+            let jt3 = std.perf.now_ns()
+            let j_enc_allocs = std.perf.heap_allocs() - ja1
+
+            let raw_json = std.json.encode(sample)
+            let ja2 = std.perf.heap_allocs()
+            let jt4 = std.perf.now_ns()
+            let dsum: u64 = 0
+            for _j in 0..j_reps {
+                let dec = std.json.decode<MiniPayload>(raw_json)?
+                dsum += dec.path_length
+            }
+            let jt5 = std.perf.now_ns()
+            let j_dec_allocs = std.perf.heap_allocs() - ja2
+
+            std.sys.Stdio.write_out("arith_checked:  sum=${r_chk} elapsed_ns=${t1 - t0}\n")?
+            std.sys.Stdio.write_out("arith_wrapping: sum=${r_wrap} elapsed_ns=${t2 - t1}\n")?
+            std.sys.Stdio.write_out("splitmix_1M:    xor=${r_mix} elapsed_ns=${t3 - t2}\n")?
+            std.sys.Stdio.write_out("queue_flat_200: elapsed_ns=${qt1 - qt0} allocs=${q_flat_allocs} copies=${q_flat_copies}\n")?
+            std.sys.Stdio.write_out("queue_dq_200:   elapsed_ns=${qt3 - qt2} allocs=${q_dq_allocs}\n")?
+            std.sys.Stdio.write_out("queue_rm0_1x:   sum=${qsum3} elapsed_ns=${qt5 - qt4}\n")?
+            std.sys.Stdio.write_out("fs_2500B:       write_ns=${ft1 - ft0} read_ns=${ft2 - ft1} len=${back.len()}\n")?
+            std.sys.Stdio.write_out("json_writer_1k: elapsed_ns=${jt1 - jt0} allocs=${j_writer_allocs} bytes=${jlen}\n")?
+            std.sys.Stdio.write_out("json_encode_1k: elapsed_ns=${jt3 - jt2} allocs=${j_enc_allocs} bytes=${jlen2}\n")?
+            std.sys.Stdio.write_out("json_decode_1k: elapsed_ns=${jt5 - jt4} allocs=${j_dec_allocs} psum=${dsum}\n")?
+            0u8
+        } catch {
+            std.sys.IoError { .. } => { std.sys.Stdio.eprintln("io error"); 1u8 },
+            std.json.Bad { .. } => { std.sys.Stdio.eprintln("json error"); 1u8 },
+            std.Malformed { .. } => { std.sys.Stdio.eprintln("malformed error"); 1u8 },
+        }
+    }
+}
+
+test "budget enforces zero heap allocations on flat queue" {
+    let flat = Vec.filled<u64>(50, 0u64)
+    let total = zero_alloc_flat_queue(mut flat, 50)
+    assert total == 1225
+}

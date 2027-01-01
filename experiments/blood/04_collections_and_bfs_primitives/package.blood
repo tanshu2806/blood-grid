@@ -1,0 +1,5 @@
+Package {
+    name: "exp04_collections"
+    version: "0.1.0"
+    entry: "exp04_collections.main"
+}

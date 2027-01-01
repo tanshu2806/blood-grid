@@ -1,0 +1,66 @@
+namespace exp07_arrays_slices_strings_modules
+
+// Experiment 07: Arrays, slices, strings, UTF-8, refinement types, and multi-file namespaces
+
+// Refinement type: traps on violation; `.check(n)` returns Option<Percent>
+pub type Percent = u64 where self <= 100
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    // Fixed array [u64; 4] auto-borrows to [u64] and mut [u64]
+    let arr: [u64; 4] = [1, 2, 3, 4]
+    let s_before = sum_slice(arr)
+    double_in_place(mut arr)
+    let s_after = sum_slice(arr)
+
+    // String manipulation
+    let raw = "  alpha,beta,gamma  "
+    let parts = raw.trim().split(",")
+    let joined = std.text.join(parts, "|")
+
+    // Refinement type check
+    let ok_p = Percent.check(28)
+    let bad_p = Percent.check(150)
+
+    // Multi-file helper call (sibling file in same namespace — no `import`/`use` statement!)
+    let off = with_offset(5)
+
+    // Conditional expressions & `if ... is`
+    let label = if ok_p is .Some(v) {
+        let raw_v: u64 = v
+        "${raw_v}%"
+    } else {
+        "invalid"
+    }
+    let bad_ok = bad_p.is_none()
+
+    // Inline UTF-8 byte len
+    let emoji = "hi!"
+    let byte_len = emoji.len()
+
+    let out = "before=${s_before} after=${s_after} joined=${joined} off=${off} pct=${label} bad_none=${bad_ok} bytes=${byte_len}\n"
+    std.sys.Stdio.write_out(out)?
+}
+
+test "arrays and mutable slices" {
+    let arr: [u64; 3] = [10, 20, 30]
+    assert sum_slice(arr) == 60
+    double_in_place(mut arr)
+    assert arr[0] == 20
+    assert arr[2] == 60
+}
+
+test "string operations and slice view" {
+    let text = "grid:50x50"
+    let view_part: view str = text[5..10]
+    assert view_part == "50x50"
+    assert text.starts_with("grid:")
+    assert text.replace("50", "10") == "grid:10x10"
+    let lines = "a\nb\nc".lines()
+    assert lines.len() == 3
+}
+
+test "refinement type Percent" {
+    assert Percent.check(0).is_some()
+    assert Percent.check(100).is_some()
+    assert Percent.check(101).is_none()
+}

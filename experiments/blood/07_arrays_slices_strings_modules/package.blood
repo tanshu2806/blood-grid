@@ -1,0 +1,5 @@
+Package {
+    name: "exp07_arrays_strings_modules"
+    version: "0.1.0"
+    entry: "exp07_arrays_slices_strings_modules.main"
+}

@@ -1,0 +1,5 @@
+Package {
+    name: "exp06_concurrency_testing"
+    version: "0.1.0"
+    entry: "exp06_concurrency_testing.main"
+}

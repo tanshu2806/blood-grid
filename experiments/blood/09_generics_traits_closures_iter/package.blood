@@ -1,0 +1,5 @@
+Package {
+    name: "exp09_adv_lang"
+    version: "0.1.0"
+    entry: "exp09_generics_traits_closures_iter.main"
+}

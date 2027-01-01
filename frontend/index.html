@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BLOOD RUSH — Interactive Language Research Laboratory</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <div class="brand-title">BLOOD <span>RUSH</span></div>
+          <div class="brand-sub">Language Research Lab</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation">
+        <button class="nav-btn active" data-section="overview">Overview</button>
+        <button class="nav-btn" data-section="race">Race Mode</button>
+        <button class="nav-btn" data-section="blink">Blink Mode</button>
+        <button class="nav-btn" data-section="mazelab">Maze Lab</button>
+        <button class="nav-btn" data-section="results">Benchmark Results</button>
+        <button class="nav-btn" data-section="discovery">Blood Discovery</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="status-dot-row">
+          <span class="dot" id="serverDot"></span>
+          <span id="serverStatusText">Connecting…</span>
+        </div>
+        <div class="sidebar-note">Local laboratory · Zero fabricated telemetry · Historical files read-only</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- 1. OVERVIEW -->
+      <section id="section-overview" class="section active">
+        <div class="hero card">
+          <div>
+            <div class="eyebrow">PROGRAMMING-LANGUAGE RESEARCH LABORATORY</div>
+            <h1>Exploring <span class="accent">Blood 0.0.30</span> through deterministic BFS</h1>
+            <p class="lead">
+              Blood Rush uses a shared 50×50 Breadth-First Search experiment to study Blood’s syntax,
+              ownership model, algebraic effects, standard library, compiler diagnostics, and native
+              performance alongside <strong>Python</strong>, <strong>C++</strong>, and <strong>Rust</strong>.
+              Not a generic leaderboard — a reproducible research lab.
+            </p>
+          </div>
+          <div class="hero-badges" id="overviewBadges"></div>
+        </div>
+
+        <div class="card-grid cols-4" id="languageCards"></div>
+
+        <div class="card-grid cols-2">
+          <div class="card">
+            <div class="card-head">
+              <h2>Historical Stage 5 Highlights</h2>
+              <span class="badge muted" id="historicalDateBadge">loading…</span>
+            </div>
+            <div id="overviewHighlights" class="kv-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Hardware, Workload &amp; Validation</h2>
+              <span class="badge ok" id="validationBadge">PASS</span>
+            </div>
+            <div id="overviewEnv" class="kv-grid"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Explore the Laboratory</h2>
+          </div>
+          <div class="quick-links">
+            <button class="quick-card" data-jump="discovery">
+              <strong>Blood Discovery Notebook</strong>
+              <span>Browse verified syntax, ownership, `VecDeque`, JSON &amp; IR findings.</span>
+            </button>
+            <button class="quick-card" data-jump="mazelab">
+              <strong>Interactive Maze Lab</strong>
+              <span>Generate SplitMix64 mazes &amp; run any of the 4 real solver binaries.</span>
+            </button>
+            <button class="quick-card" data-jump="race">
+              <strong>Live Race &amp; Blink Modes</strong>
+              <span>Execute controlled backend runs or inspect Stage 5 ABBA results.</span>
+            </button>
+            <button class="quick-card" data-jump="results">
+              <strong>Raw Benchmark Inspector</strong>
+              <span>Separate Solver-Only vs End-to-End charts plus CSV/JSON tables.</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. RACE MODE -->
+      <section id="section-race" class="section">
+        <div class="page-head">
+          <div>
+            <h2>Race Mode — Fixed 100-Maze Batch</h2>
+            <p class="muted">Which implementation solves the canonical 100-maze batch fastest? Uses honest batch completion telemetry (no fake per-maze progress).</p>
+          </div>
+          <div class="actions">
+            <button id="raceStartBtn" class="btn primary">Start Live Race</button>
+            <button id="raceStopBtn" class="btn danger" disabled>Stop</button>
+          </div>
+        </div>
+
+        <div class="card controls-card">
+          <div class="form-row">
+            <label>Workload
+              <select id="raceWorkload"></select>
+            </label>
+            <label>Warm-up passes
+              <input id="raceWarmup" type="number" min="0" max="20" value="3" />
+            </label>
+            <label>Repetitions
+              <input id="raceReps" type="number" min="1" max="50" value="10" />
+            </label>
+            <div class="run-pill" id="raceRunStatus">Idle</div>
+          </div>
+          <p class="methodology-note">
+            <strong>Timing boundary (<code>solver_only</code>):</strong> Excludes process startup, file I/O, JSON parsing, and stdout.
+            Results save to a new timestamped <code>live_*.json</code> file — historical Stage 5 files are never overwritten.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Live Run Status &amp; Final Rankings</h3>
+            <span class="badge muted" id="raceSavedBadge">No live run yet</span>
+          </div>
+          <div id="raceEngineCards" class="engine-status-grid"></div>
+          <div id="raceLiveChart" class="chart-wrap"></div>
+          <div class="table-wrap">
+            <table id="raceLiveTable">
+              <thead>
+                <tr>
+                  <th>Engine</th>
+                  <th>Status</th>
+                  <th>Median</th>
+                  <th>Mean</th>
+                  <th>Throughput</th>
+                  <th>Solved / Unsolved</th>
+                  <th>Checksum</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Historical Stage 5 Reference (50 ABBA reps/engine)</h3>
+            <button id="replayHistoricalRaceBtn" class="btn">Animate Historical Comparison</button>
+          </div>
+          <p class="muted small">Visual animation is scaled proportionally to real Stage 5 medians and kept strictly separate from measured execution.</p>
+          <div id="raceHistoricalBars" class="bars"></div>
+        </div>
+      </section>
+
+      <!-- 3. BLINK MODE -->
+      <section id="section-blink" class="section">
+        <div class="page-head">
+          <div>
+            <h2>Blink Mode — Timed 200 ms Sprint</h2>
+            <p class="muted">How many 50×50 mazes can each language solve inside a fixed time window? Cyclic pool recycling (<code>maze 99 → 0</code>).</p>
+          </div>
+          <div class="actions">
+            <button id="blinkStartBtn" class="btn primary">Start Live Blink</button>
+            <button id="blinkStopBtn" class="btn danger" disabled>Stop</button>
+          </div>
+        </div>
+
+        <div class="card controls-card">
+          <div class="form-row">
+            <label>Workload Pool
+              <select id="blinkWorkload"></select>
+            </label>
+            <label>Warm-up passes
+              <input id="blinkWarmup" type="number" min="0" max="20" value="3" />
+            </label>
+            <label>Budget (ms)
+              <input id="blinkBudgetMs" type="number" min="50" max="2000" step="50" value="200" />
+            </label>
+            <div class="run-pill" id="blinkRunStatus">Idle</div>
+          </div>
+          <p class="methodology-note">
+            <strong>Timing boundary (<code>solver_only</code>):</strong> Cyclic execution over pre-loaded mazes in memory until monotonic elapsed time reaches the budget. End-to-end subprocess Blink is reported separately in Benchmark Results.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Live Blink Output</h3>
+            <span class="badge muted" id="blinkSavedBadge">No live run yet</span>
+          </div>
+          <div id="blinkEngineCards" class="engine-status-grid"></div>
+          <div id="blinkLiveChart" class="chart-wrap"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Historical Stage 5 Blink (200 ms, 5 ABBA rounds/engine)</h3>
+          </div>
+          <div id="blinkHistoricalChart" class="chart-wrap"></div>
+        </div>
+      </section>
+
+      <!-- 4. MAZE LAB -->
+      <section id="section-mazelab" class="section">
+        <div class="page-head">
+          <div>
+            <h2>Maze Lab — Real Solver Execution &amp; Path Visualiser</h2>
+            <p class="muted">Generate deterministic SplitMix64-v1 mazes or load canonical workloads, then solve them with any of the four actual engine binaries.</p>
+          </div>
+        </div>
+
+        <div class="lab-grid">
+          <div class="card">
+            <div class="canvas-wrap">
+              <canvas id="labCanvas" width="560" height="560"></canvas>
+            </div>
+            <div class="legend">
+              <span><i class="swatch start"></i> Start</span>
+              <span><i class="swatch goal"></i> Goal</span>
+              <span><i class="swatch wall"></i> Wall (#)</span>
+              <span><i class="swatch explored"></i> Reference Explored</span>
+              <span><i class="swatch path"></i> Engine Shortest Path</span>
+            </div>
+            <div class="player-bar">
+              <button id="labPlayBtn" class="btn primary">Play</button>
+              <button id="labStepBtn" class="btn">Step</button>
+              <button id="labInstantBtn" class="btn">Instant</button>
+              <button id="labResetBtn" class="btn">Reset</button>
+              <label class="speed-label">Speed
+                <input id="labSpeed" type="range" min="1" max="80" value="25" />
+              </label>
+            </div>
+          </div>
+
+          <div class="card lab-controls">
+            <h3>Source &amp; Generator</h3>
+            <div class="form-grid">
+              <label>Preset
+                <select id="labPreset">
+                  <option value="seed42">Canonical maze_50_seed42.json</option>
+                  <option value="batch">Batch maze (index 0..99)</option>
+                  <option value="custom">Custom SplitMix64-v1</option>
+                </select>
+              </label>
+              <label>Batch Index
+                <input id="labBatchIdx" type="number" min="0" max="99" value="0" />
+              </label>
+              <label>Width
+                <input id="labWidth" type="number" min="2" max="80" value="50" />
+              </label>
+              <label>Height
+                <input id="labHeight" type="number" min="2" max="80" value="50" />
+              </label>
+              <label>Seed
+                <input id="labSeed" type="number" value="42" />
+              </label>
+              <label>Density (bps)
+                <input id="labDensity" type="number" min="0" max="10000" step="100" value="2800" />
+              </label>
+            </div>
+            <button id="labLoadBtn" class="btn full">Load / Generate Maze</button>
+
+            <hr class="sep" />
+
+            <h3>Solve with Real Engine</h3>
+            <div class="form-grid">
+              <label>Engine
+                <select id="labEngine">
+                  <option value="blood">Blood 0.0.30</option>
+                  <option value="rust">Rust 1.101.0</option>
+                  <option value="cpp">C++ Clang++ 23.1.7</option>
+                  <option value="python">Python 3.13.9</option>
+                </select>
+              </label>
+              <label class="checkbox-row">
+                <input id="labIncludeTrace" type="checkbox" checked />
+                Include reference BFS wave trace
+              </label>
+            </div>
+            <button id="labSolveBtn" class="btn primary full">Run Real Solver</button>
+
+            <div class="stats-grid" id="labStats">
+              <div class="stat"><div class="k">Status</div><div class="v">—</div></div>
+              <div class="stat"><div class="k">Path Length</div><div class="v">—</div></div>
+              <div class="stat"><div class="k">End-to-End</div><div class="v">—</div></div>
+              <div class="stat"><div class="k">Validated</div><div class="v">—</div></div>
+            </div>
+
+            <div class="note-box small" id="labTelemetryNote">
+              Official solver binaries return only <code>{found, path, path_length}</code> so benchmark code stays clean. When enabled, the explored wave overlay comes from Python reference BFS computed <em>after</em> engine timing finishes.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. BENCHMARK RESULTS -->
+      <section id="section-results" class="section">
+        <div class="page-head">
+          <div>
+            <h2>Benchmark Results Explorer</h2>
+            <p class="muted">Inspect real historical Stage 5 artifacts and saved live runs. Timing categories are strictly separated.</p>
+          </div>
+          <label class="inline-select">Result file
+            <select id="resultFileSelect"></select>
+          </label>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-rtab="solver-race">Solver-Only Race</button>
+          <button class="tab" data-rtab="solver-blink">Solver-Only Blink</button>
+          <button class="tab" data-rtab="end-to-end">End-to-End Protocol</button>
+          <button class="tab" data-rtab="raw">Raw Measurements</button>
+        </div>
+
+        <div id="rtab-solver-race" class="rtab-panel active card">
+          <div class="card-head">
+            <h3>Solver-Only Race (ms per 100 mazes — lower is faster)</h3>
+            <span class="badge ok">solver_only</span>
+          </div>
+          <div id="resultsRaceChart" class="chart-wrap"></div>
+          <div class="table-wrap">
+            <table id="resultsRaceTable">
+              <thead>
+                <tr>
+                  <th>Engine</th>
+                  <th>Median</th>
+                  <th>Mean</th>
+                  <th>Min</th>
+                  <th>Max</th>
+                  <th>Stdev</th>
+                  <th>Throughput</th>
+                  <th>Overflow</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="rtab-solver-blink" class="rtab-panel card">
+          <div class="card-head">
+            <h3>Solver-Only Blink (mazes solved in 200 ms — higher is faster)</h3>
+            <span class="badge ok">solver_only</span>
+          </div>
+          <div id="resultsBlinkChart" class="chart-wrap"></div>
+          <div class="table-wrap">
+            <table id="resultsBlinkTable">
+              <thead>
+                <tr>
+                  <th>Engine</th>
+                  <th>Median Mazes</th>
+                  <th>Min</th>
+                  <th>Max</th>
+                  <th>Stdev</th>
+                  <th>Median Elapsed</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="rtab-end-to-end" class="rtab-panel card">
+          <div class="card-head">
+            <h3>End-to-End Protocol (spawn + JSON + validation + BFS + stdout)</h3>
+            <span class="badge warn">end_to_end</span>
+          </div>
+          <div class="note-box warning">
+            <strong>Do not compare directly with Solver-Only numbers.</strong> Process startup and JSON parsing add ~7–94 ms per call — roughly 330–400× larger than solving one 50×50 maze in native memory.
+          </div>
+          <div id="resultsE2eChart" class="chart-wrap"></div>
+          <div class="table-wrap">
+            <table id="resultsE2eTable">
+              <thead>
+                <tr>
+                  <th>Engine</th>
+                  <th>Single-Maze Median</th>
+                  <th>Mean</th>
+                  <th>Stdev</th>
+                  <th>E2E Blink (200 ms)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="rtab-raw" class="rtab-panel card">
+          <div class="card-head">
+            <h3>Raw Artifact Inspector</h3>
+            <span class="badge muted" id="rawMeta">—</span>
+          </div>
+          <div id="rawViewer" class="raw-viewer">Select a JSON or CSV file above to inspect underlying measurements.</div>
+        </div>
+      </section>
+
+      <!-- 6. BLOOD DISCOVERY -->
+      <section id="section-discovery" class="section">
+        <div class="page-head">
+          <div>
+            <h2>Blood 0.0.30 Discovery Notebook</h2>
+            <p class="muted">Every card reflects actual compiler output, stdlib source inspection, and reproducible experiments under <code>experiments/blood/</code>.</p>
+          </div>
+        </div>
+
+        <div class="card controls-card">
+          <div class="form-row">
+            <input id="discSearch" type="search" placeholder="Search discoveries (e.g., VecDeque, let mut, JSON, LLVM)…" />
+            <select id="discCategory">
+              <option value="all">All categories</option>
+            </select>
+            <span class="badge muted" id="discCount">0 items</span>
+          </div>
+        </div>
+
+        <div id="discoveryGrid" class="discovery-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

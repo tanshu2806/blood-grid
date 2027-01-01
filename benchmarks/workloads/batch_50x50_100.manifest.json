@@ -1,0 +1,19 @@
+{
+  "name": "batch_50x50_100",
+  "generator": "splitmix64-v1",
+  "count": 100,
+  "width": 50,
+  "height": 50,
+  "base_seed": 1000,
+  "last_seed": 1099,
+  "density_bps": 2800,
+  "solvable_count": 70,
+  "unsolvable_count": 30,
+  "expected_found_count": 70,
+  "expected_path_length_sum": 6960,
+  "reference_total_explored": 148356,
+  "files": {
+    "batch_50x50_100.json": "10456b50bbbedb13ebb4263b98d922b744138a410944f485011ef1df569f4f5f",
+    "batch_50x50_100.rush": "bfa968897d27a0915838910725ed9a24d745cd6bf0d971e8f152163fa8f12e1d"
+  }
+}

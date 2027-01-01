@@ -1,0 +1,26 @@
+﻿{
+  "algorithm": "SplitMix64",
+  "version": "splitmix64-v1",
+  "vectors": [
+    {
+      "seed": 0,
+      "outputs": [
+        "E220A8397B1DCDAF",
+        "6E789E6AA1B965F4",
+        "06C45D188009454F",
+        "F88BB8A8724C81EC",
+        "1B39896A51A8749B"
+      ]
+    },
+    {
+      "seed": 42,
+      "outputs": [
+        "BDD732262FEB6E95",
+        "28EFE333B266F103",
+        "47526757130F9F52",
+        "581CE1FF0E4AE394",
+        "09BC585A244823F2"
+      ]
+    }
+  ]
+}

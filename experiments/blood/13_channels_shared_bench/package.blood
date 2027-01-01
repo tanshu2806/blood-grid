@@ -1,0 +1,5 @@
+Package {
+    name: "exp13_chan_bench"
+    version: "0.1.0"
+    entry: "exp13_chan_bench.main"
+}

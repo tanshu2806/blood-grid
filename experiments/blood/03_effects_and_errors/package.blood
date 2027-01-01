@@ -1,0 +1,5 @@
+Package {
+    name: "exp03_effects"
+    version: "0.1.0"
+    entry: "exp03_effects.main"
+}

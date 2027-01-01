@@ -1,0 +1,5 @@
+Package {
+    name: "blood_rush_solver"
+    version: "0.1.0"
+    entry: "blood_rush_solver.main"
+}

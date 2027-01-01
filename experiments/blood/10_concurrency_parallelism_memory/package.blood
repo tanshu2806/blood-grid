@@ -1,0 +1,5 @@
+Package {
+    name: "exp10_conc_mem"
+    version: "0.1.0"
+    entry: "exp10_conc_mem.main"
+}

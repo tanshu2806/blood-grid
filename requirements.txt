@@ -1,0 +1,16 @@
+# Blood Rush Python Requirements
+#
+# This project uses ONLY the Python standard library — there are NO third-party
+# PyPI packages to install.
+#
+# Running `pip install -r requirements.txt` succeeds as a no-op so automated
+# environments and setup scripts continue to work cleanly.
+#
+# Python version:
+#   - Python >= 3.10 recommended (tested on CPython 3.13.9 and 3.14.6)
+#
+# Optional native toolchains (only needed to compile the native BFS engines;
+# the Python solver, validator, workload generators, and web UI run with Python alone):
+#   - Blood 0.0.30   : https://blood-lang.org (place binary in tools/blood/bin/ or on PATH)
+#   - Rust (rustc)   : https://rustup.rs      (tested on 1.101.0)
+#   - C++20 compiler : LLVM Clang++ / GCC     (tested on Clang++ 23.1.7)

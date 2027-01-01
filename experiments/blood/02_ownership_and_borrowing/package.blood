@@ -1,0 +1,5 @@
+Package {
+    name: "exp02_ownership"
+    version: "0.1.0"
+    entry: "exp02_ownership.main"
+}

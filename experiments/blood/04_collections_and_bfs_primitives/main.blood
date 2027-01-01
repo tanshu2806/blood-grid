@@ -1,0 +1,71 @@
+namespace exp04_collections
+
+// Experiment 04: Collections (Vec, VecDeque, Map, Set), std.rand.splitmix_mix, and allocation tracking
+
+@overflow(wrap)
+pub fn splitmix64_next(mut state: u64) -> u64 {
+    state = state + 0x9E3779B97F4A7C15u64
+    let z = state
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9u64
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBu64
+    z ^ (z >> 31)
+}
+
+@overflow(wrap)
+pub fn std_splitmix64_next(mut state: u64) -> u64 {
+    state = state + 0x9E3779B97F4A7C15u64
+    std.rand.splitmix_mix(state)
+}
+
+pub fn bfs_ring_sum(n: u64) -> u64 {
+    let q = std.VecDeque.with_capacity<u64>(n)
+    for i in 0..n {
+        q.push_back(i)
+    }
+    let acc: u64 = 0
+    while q.pop_front() is .Some(v) {
+        acc += v
+    }
+    acc
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let s1: u64 = 0
+    let a = splitmix64_next(mut s1)
+    let s2: u64 = 0
+    let b = std_splitmix64_next(mut s2)
+    let total = bfs_ring_sum(10)
+    std.sys.Stdio.write_out("custom=${a} std=${b} match=${a == b} sum=${total}\n")?
+}
+
+test "splitmix64 matches reference vectors and std.rand.splitmix_mix" {
+    let s0: u64 = 0
+    assert splitmix64_next(mut s0) == 0xE220A8397B1DCDAFu64
+    assert splitmix64_next(mut s0) == 0x6E789E6AA1B965F4u64
+    assert splitmix64_next(mut s0) == 0x06C45D188009454Fu64
+
+    let s42: u64 = 42
+    assert splitmix64_next(mut s42) == 0xBDD732262FEB6E95u64
+    assert splitmix64_next(mut s42) == 0x28EFE333B266F103u64
+
+    let s_std: u64 = 42
+    assert std_splitmix64_next(mut s_std) == 0xBDD732262FEB6E95u64
+    assert std_splitmix64_next(mut s_std) == 0x28EFE333B266F103u64
+}
+
+test "VecDeque push_back and pop_front" {
+    assert bfs_ring_sum(10) == 45
+}
+
+test "Map and Set basics" {
+    let m = Map.new<str, u64>()
+    m.insert("width", 50)
+    m.insert("height", 50)
+    assert m.len() == 2
+    assert m.get_view("width") == .Some(50)
+
+    let seen = Set.new<u64>()
+    assert seen.insert(0)
+    assert !seen.insert(0)
+    assert seen.contains(0)
+}

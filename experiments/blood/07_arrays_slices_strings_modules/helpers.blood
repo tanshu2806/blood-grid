@@ -1,0 +1,25 @@
+namespace exp07_arrays_slices_strings_modules
+
+// Multi-file package visibility experiment:
+// Sibling `.blood` files in the same package & namespace share `priv` and `pub` items directly.
+priv fn secret_offset() -> u64 {
+    10
+}
+
+pub fn with_offset(n: u64) -> u64 {
+    n + secret_offset()
+}
+
+pub fn sum_slice(xs: [u64]) -> u64 {
+    let total: u64 = 0
+    for x in xs {
+        total += x
+    }
+    total
+}
+
+pub fn double_in_place(mut xs: [u64]) {
+    for x in mut xs {
+        x = x * 2
+    }
+}

@@ -1,0 +1,75 @@
+namespace exp03_effects
+
+// Experiment 03: Algebraic effects (needs/provide), typed errors (fails/try/catch), defer/errdefer
+
+@derive(Copy, Eq, Show)
+pub enum ParseErr {
+    Empty,
+    Negative,
+}
+
+pub fn parse_positive(s: str) -> u64 fails { ParseErr, std.Malformed, std.Overflow } {
+    let trimmed = s.trim()
+    if trimmed.is_empty() { fail .Empty }
+    let n = std.num.parse_i64(trimmed)?
+    if n < 0 { fail .Negative }
+    n.to_u64()
+}
+
+pub fn load_grid_size(path: str) -> u64 needs { std.sys.Fs } {
+    let raw = std.sys.Fs.read_text(path) ?? "50"
+    try {
+        parse_positive(raw)?
+    } catch {
+        ParseErr.Empty => 50,
+        ParseErr.Negative => 50,
+        std.Malformed { .. } => 50,
+        std.Overflow { .. } => 50,
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let size = provide { std.sys.MemFs } {
+        std.sys.write_text("config.txt", "64\n") ?? ()
+        load_grid_size("config.txt")
+    }
+    let fallback = provide { std.sys.MemFs } {
+        load_grid_size("missing.txt")
+    }
+    std.sys.Stdio.write_out("size=${size} fallback=${fallback}\n")?
+}
+
+test "MemFs swaps out the real filesystem at compile time" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("size.txt", "50\n")?
+        assert load_grid_size("size.txt") == 50
+        assert load_grid_size("nonexistent.txt") == 50
+        std.sys.write_text("bad.txt", "-7")?
+        assert load_grid_size("bad.txt") == 50
+    }
+}
+
+test "typed failure catching" {
+    let r = try { parse_positive("-3")? } catch {
+        ParseErr.Empty => 1u64,
+        ParseErr.Negative => 2u64,
+        std.Malformed { .. } => 3u64,
+        std.Overflow { .. } => 4u64,
+    }
+    assert r == 2
+}
+
+test "errdefer runs only on failure" {
+    let log = Vec.new<str>()
+    let _ = try fn_with_errdefer(mut log, true)
+    assert log.len() == 2
+    assert log[0] == "start"
+    assert log[1] == "errdefer"
+}
+
+pub fn fn_with_errdefer(mut log: Vec<str>, should_fail: bool) -> u64 fails { ParseErr } {
+    log.push("start")
+    errdefer log.push("errdefer")
+    if should_fail { fail .Empty }
+    42
+}
