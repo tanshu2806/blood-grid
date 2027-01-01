@@ -51,7 +51,7 @@
   }
 
   // Navigation (supports URL hash deep links: #overview, #race, #blink, #mazelab, #results, #discovery)
-  const VALID_SECTIONS = new Set(["overview", "race", "blink", "mazelab", "results", "discovery"]);
+  const VALID_SECTIONS = new Set(["overview", "live-race", "race", "blink", "mazelab", "results", "discovery"]);
   function showSection(id) {
     const target = VALID_SECTIONS.has(id) ? id : "overview";
     document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.section === target));
@@ -71,6 +71,10 @@
   if (VALID_SECTIONS.has(initialHash)) {
     showSection(initialHash);
   }
+  window.addEventListener("hashchange", () => {
+    const h = window.location.hash.replace(/^#/, "");
+    if (VALID_SECTIONS.has(h)) showSection(h);
+  });
 
   // Result tabs
   document.querySelectorAll("[data-rtab]").forEach((btn) => {

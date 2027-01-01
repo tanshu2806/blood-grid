@@ -44,7 +44,7 @@ class TestBloodRushAppServer(unittest.TestCase):
         cls.server.server_close()
 
     def test_static_frontend_assets_served(self):
-        for route in ("/", "/style.css", "/app.js"):
+        for route in ("/", "/style.css", "/app.js", "/replay_engine.js", "/visual_race.js"):
             with urllib.request.urlopen(f"{self.base}{route}", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 self.assertGreater(len(resp.read()), 100)

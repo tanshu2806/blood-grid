@@ -20,6 +20,8 @@
 
       <nav class="nav" aria-label="Primary navigation">
         <button class="nav-btn active" data-section="overview">Overview</button>
+        <button class="nav-btn" data-section="live-race">Live Visual Race</button>
+        <a class="nav-btn" href="arena.html" style="text-decoration:none;display:block;color:#fda4af">▸ Cinema Race</a>
         <button class="nav-btn" data-section="race">Race Mode</button>
         <button class="nav-btn" data-section="blink">Blink Mode</button>
         <button class="nav-btn" data-section="mazelab">Maze Lab</button>
@@ -96,6 +98,118 @@
             </button>
           </div>
         </div>
+      </section>
+
+      <!-- STAGE 8: LIVE VISUAL RACE & DEMO STUDIO -->
+      <section id="section-live-race" class="section">
+        <div class="page-head vr-header">
+          <div>
+            <div class="eyebrow">DEMO STUDIO · SHARED DETERMINISTIC MAZE</div>
+            <h2>LIVE VISUAL RACE</h2>
+            <p class="muted">
+              Side-by-side &amp; overlay BFS exploration replay — paired with real native solver verification.
+            </p>
+          </div>
+          <div class="vr-header-right">
+            <span class="badge muted" id="vrWorkloadBadge">50×50 · seed 42</span>
+            <span class="badge muted" id="vrStatusPill">Initializing…</span>
+            <button id="vrToggleConfigBtn" class="btn">Hide Config</button>
+            <button id="vrFullscreenBtn" class="btn primary">Presentation</button>
+          </div>
+        </div>
+
+        <div class="card vr-config-card" id="vrConfigCard">
+          <div class="vr-mode-bar">
+            <button class="tab active" data-vrmode="side-by-side">Side-by-Side Race</button>
+            <button class="tab" data-vrmode="overlay">Overlay Comparison</button>
+            <button class="tab" data-vrmode="presentation">Presentation Mode (16:9)</button>
+            <label class="vr-inline-check">
+              <input id="vrAltOrderB" type="checkbox" />
+              Alternate neighbor order on Engine B (compare wave fronts)
+            </label>
+          </div>
+
+          <div class="form-grid cols-vr">
+            <label>Engine A
+              <select id="vrEngA">
+                <option value="blood" selected>Blood 0.0.30</option>
+                <option value="rust">Rust 1.101.0</option>
+                <option value="cpp">C++ Clang++ 23.1.7</option>
+                <option value="python">Python 3.13.9</option>
+              </select>
+            </label>
+            <label>Engine B
+              <select id="vrEngB">
+                <option value="python" selected>Python 3.13.9</option>
+                <option value="blood">Blood 0.0.30</option>
+                <option value="rust">Rust 1.101.0</option>
+                <option value="cpp">C++ Clang++ 23.1.7</option>
+              </select>
+            </label>
+            <label>Engine C (optional)
+              <select id="vrEngC">
+                <option value="none" selected>None</option>
+                <option value="cpp">C++ Clang++ 23.1.7</option>
+                <option value="rust">Rust 1.101.0</option>
+                <option value="blood">Blood 0.0.30</option>
+                <option value="python">Python 3.13.9</option>
+              </select>
+            </label>
+            <label>Engine D (optional)
+              <select id="vrEngD">
+                <option value="none" selected>None</option>
+                <option value="rust">Rust 1.101.0</option>
+                <option value="cpp">C++ Clang++ 23.1.7</option>
+                <option value="blood">Blood 0.0.30</option>
+                <option value="python">Python 3.13.9</option>
+              </select>
+            </label>
+            <label>Maze Preset
+              <select id="vrPreset">
+                <option value="seed42" selected>Canonical seed 42 (50×50)</option>
+                <option value="batch">100-maze batch (index 0..99)</option>
+                <option value="custom">Custom SplitMix64-v1</option>
+              </select>
+            </label>
+            <label>Batch Index
+              <input id="vrBatchIdx" type="number" min="0" max="99" value="0" />
+            </label>
+            <label>Width
+              <input id="vrWidth" type="number" min="2" max="80" value="50" />
+            </label>
+            <label>Height
+              <input id="vrHeight" type="number" min="2" max="80" value="50" />
+            </label>
+            <label>Seed
+              <input id="vrSeed" type="number" value="42" />
+            </label>
+            <label>Density (bps)
+              <input id="vrDensity" type="number" min="0" max="10000" step="100" value="2800" />
+            </label>
+          </div>
+          <div class="vr-disclosure">
+            <strong>Visual replay — JavaScript BFS</strong> animates exploration identically on the same maze.
+            <strong>Real solver verification — native engine execution</strong> runs the actual Blood, Rust, C++, and Python binaries separately via <code>/api/maze/solve</code>.
+            Replay speed does <em>not</em> represent native execution performance.
+          </div>
+        </div>
+
+        <div class="card vr-controls-bar">
+          <button id="vrStartBtn" class="btn primary">Start Race</button>
+          <button id="vrPauseBtn" class="btn" disabled>Pause</button>
+          <button id="vrRestartBtn" class="btn">Restart</button>
+          <button id="vrStepBtn" class="btn">Step</button>
+          <button id="vrInstantBtn" class="btn">Instant</button>
+          <button id="vrResetBtn" class="btn">Reset</button>
+          <button id="vrLoadBtn" class="btn">Generate / Load</button>
+          <label class="speed-label">Speed
+            <input id="vrSpeed" type="range" min="1" max="80" value="18" />
+          </label>
+        </div>
+
+        <div id="vrArena" class="vr-arena grid-2"></div>
+
+        <div id="vrResultBanner" class="card vr-result-banner" hidden></div>
       </section>
 
       <!-- 2. RACE MODE -->
@@ -432,5 +546,7 @@
   </div>
 
   <script src="app.js"></script>
+  <script src="replay_engine.js"></script>
+  <script src="visual_race.js"></script>
 </body>
 </html>

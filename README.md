@@ -30,14 +30,16 @@ Blood timed runtime telemetry (`std.perf`): **`heap_allocs_timed = 0`**, **`buff
 
 > See [`docs/BENCHMARK_METHODOLOGY.md`](docs/BENCHMARK_METHODOLOGY.md) and [`docs/BENCHMARK_RESULTS.md`](docs/BENCHMARK_RESULTS.md) for full variability stats, hashes, and caveats.
 
-## Launch the Interactive Visual Laboratory (Stage 6)
+## Launch the Interactive Visual Laboratory (Stages 6–8)
+
+Includes **Overview**, **Live Visual Race** (Side-by-Side, Overlay Comparison, and 16:9 Presentation Mode with real native verification), **Race Mode**, **Blink Mode**, **Maze Lab**, **Benchmark Results**, and **Blood Discovery**.
 
 ```powershell
 python -m app.server 8765
-# Open http://127.0.0.1:8765/
+# Open http://127.0.0.1:8765/#live-race
 ```
 
-See [`docs/APP_ARCHITECTURE.md`](docs/APP_ARCHITECTURE.md) for REST API endpoints, security guarantees, and troubleshooting.
+See [`docs/APP_ARCHITECTURE.md`](docs/APP_ARCHITECTURE.md) and [`docs/STAGE8_VISUAL_RACE_ARCHITECTURE.md`](docs/STAGE8_VISUAL_RACE_ARCHITECTURE.md) for architecture, replay vs native separation, and troubleshooting.
 
 ## Screenshots & Release Visuals
 
